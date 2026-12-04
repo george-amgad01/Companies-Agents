@@ -42,9 +42,8 @@ class Agent04(BaseAgent):
     agent_id = "agent_04"
     name = "CV & Role"
     description = (
-        "Screens 1 to 10 CVs (PDF, DOCX, TXT, or text in English/Arabic) against a "
-        "customizable job description and scoring_config, returning explainable "
-        "scores, ranked candidates, and advisory human-review recommendations."
+        "Screens 1 to 10 CVs against a customizable job description and "
+        "scoring_config, returning explainable scores and ranked recommendations."
     )
     agent_type = None
     status = "registered"
