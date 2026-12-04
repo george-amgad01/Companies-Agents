@@ -1,0 +1,74 @@
+# Agent 01 — Run and Environment Guide
+
+**Agent ID:** `agent_01` · **Status:** pending_configuration (placeholder; not run standalone)
+
+## Activate the Python environment
+```powershell
+cd D:\Agent\backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+## Install dependencies
+```powershell
+pip install -r requirements.txt
+```
+
+## Run the agent (via the orchestrator)
+Agent 01 is invoked through the central orchestrator, not standalone:
+```powershell
+cd D:\Agent\backend
+python -m flask --app app run --debug
+```
+Submit a task:
+```powershell
+Invoke-RestMethod -Method Post -ContentType "application/json" `
+  -Body '{"agent_id":"agent_01","input":{}}' `
+  -Uri "http://localhost:5000/api/tasks"
+```
+Expected: `status: pending_configuration`, `output.implemented: false`.
+
+## How the orchestrator invokes the agent
+`CentralOrchestrator.submit_task()` → LangGraph `agent_agent_01` node → `Agent01.execute(input)` → result via `GET /api/tasks/{task_id}`.
+
+## Run its tests
+```powershell
+cd D:\Agent\backend
+pytest tests/ -q
+```
+
+## Environment variables
+No agent-specific variables. Uses shared backend config:
+
+| Variable | Required | Default |
+|---|---|---|
+| FLASK_ENV | No | development |
+| FLASK_DEBUG | No | true |
+| SECRET_KEY | No | dev-secret-change-me |
+| BACKEND_HOST | No | 0.0.0.0 |
+| BACKEND_PORT | No | 5000 |
+| DATABASE_URL | No | postgresql+…@localhost:5432/company_agent |
+| REDIS_URL | No | redis://localhost:6379/0 |
+| KILO_GATEWAY_BASE_URL | No | — |
+| KILO_GATEWAY_API_KEY | No | — |
+| KILO_GATEWAY_MODEL | No | — |
+
+See `backend/.env.example`. Copy to `.env` (never commit `.env`).
+
+## Required infrastructure
+1. PostgreSQL (optional; app reports `not_configured` without it).
+2. Redis (optional).
+3. Flask backend.
+4. Kilo Gateway (optional for the placeholder).
+
+## Logging
+stdout via `app.core.logging`. No agent-specific log file.
+
+## Default ports
+Backend 5000 · Frontend 5173 · PostgreSQL 5432 · Redis 6379 · Nginx 80.
+
+## Common errors / troubleshooting
+- `ModuleNotFoundError: No module named 'app'` → run from `backend/` or set `PYTHONPATH=backend`.
+- `ImportError: No module named 'langgraph'` → `pip install -r requirements.txt`.
+- Task returns `pending_configuration` → expected (no specialized implementation yet).
+- `404 agent_not_found` → use a valid ID `agent_01`…`agent_06`.

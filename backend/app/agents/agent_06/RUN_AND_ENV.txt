@@ -1,0 +1,45 @@
+# Agent 06 — Run and Environment Guide
+
+**Agent ID:** `agent_06` · **Status:** pending_configuration (placeholder)
+
+## Activate the Python environment
+```powershell
+cd D:\Agent\backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+## Install dependencies
+```powershell
+pip install -r requirements.txt
+```
+
+## Run via the orchestrator
+```powershell
+cd D:\Agent\backend
+python -m flask --app app run --debug
+Invoke-RestMethod -Method Post -ContentType "application/json" `
+  -Body '{"agent_id":"agent_06","input":{}}' -Uri "http://localhost:5000/api/tasks"
+```
+Expected: `pending_configuration`, `implemented:false`.
+
+## Orchestrator invocation
+`submit_task()` → `agent_agent_06` node → `Agent06.execute()` → `GET /api/tasks/{id}`.
+
+## Tests
+```powershell
+cd D:\Agent\backend
+pytest tests/ -q
+```
+
+## Environment variables
+Shared backend config only (see `backend/.env.example`); copy to `.env`; never commit `.env`.
+
+## Infrastructure
+PostgreSQL (optional), Redis (optional), Flask, Kilo Gateway (optional).
+
+## Ports
+5000 / 5173 / 5432 / 6379 / 80.
+
+## Troubleshooting
+`No module named 'app'` → run from `backend/`. `No module named 'langgraph'` → install requirements. `pending_configuration` → expected. `404` → valid agent ID.

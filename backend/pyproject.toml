@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "company-agent-platform"
+version = "1.0.0-foundation"
+description = "Company Automation Intelligence Platform — foundation release"
+requires-python = ">=3.11"
+dependencies = [
+    "Flask==3.0.0",
+    "pydantic==2.10.2",
+    "python-dotenv==1.0.1",
+    "requests==2.32.3",
+    "langchain==1.5.2",
+    "langgraph==1.2.25",
+    "psycopg2-binary==2.9.9",
+    "sqlalchemy==2.0.29",
+    "redis==5.0.1",
+    "pytest==8.2.2",
+    "pytest-flask==1.3.0",
+]
+
+[project.scripts]
+company-agent = "app:create_app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-p", "no:langsmith"]
+markers = [
+    "unit: unit tests",
+    "integration: integration tests",
+    "orchestration: orchestrator tests",
+]

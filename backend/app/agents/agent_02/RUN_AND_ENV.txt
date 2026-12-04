@@ -1,0 +1,52 @@
+# Agent 02 — Run and Environment Guide
+
+**Agent ID:** `agent_02` · **Status:** pending_configuration (placeholder; not run standalone)
+
+## Activate the Python environment
+```powershell
+cd D:\Agent\backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+## Install dependencies
+```powershell
+pip install -r requirements.txt
+```
+
+## Run the agent (via the orchestrator)
+```powershell
+cd D:\Agent\backend
+python -m flask --app app run --debug
+Invoke-RestMethod -Method Post -ContentType "application/json" `
+  -Body '{"agent_id":"agent_02","input":{}}' `
+  -Uri "http://localhost:5000/api/tasks"
+```
+Expected: `status: pending_configuration`, `output.implemented: false`.
+
+## How the orchestrator invokes the agent
+`submit_task()` → LangGraph `agent_agent_02` node → `Agent02.execute(input)` → `GET /api/tasks/{task_id}`.
+
+## Run its tests
+```powershell
+cd D:\Agent\backend
+pytest tests/ -q
+```
+
+## Environment variables
+No agent-specific variables. Shared backend config: FLASK_ENV, FLASK_DEBUG, SECRET_KEY, BACKEND_HOST, BACKEND_PORT, DATABASE_URL, REDIS_URL, KILO_GATEWAY_BASE_URL, KILO_GATEWAY_API_KEY, KILO_GATEWAY_MODEL (see `backend/.env.example`). Copy `.env.example` to `.env` (never commit `.env`).
+
+## Required infrastructure
+PostgreSQL (optional), Redis (optional), Flask backend, Kilo Gateway (optional for placeholder).
+
+## Logging
+stdout via `app.core.logging`.
+
+## Default ports
+Backend 5000 · Frontend 5173 · PostgreSQL 5432 · Redis 6379 · Nginx 80.
+
+## Common errors / troubleshooting
+- `ModuleNotFoundError: No module named 'app'` → run from `backend/` or set `PYTHONPATH=backend`.
+- `ImportError: No module named 'langgraph'` → `pip install -r requirements.txt`.
+- `pending_configuration` → expected.
+- `404 agent_not_found` → use `agent_01`…`agent_06`.

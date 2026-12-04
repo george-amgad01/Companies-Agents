@@ -1,0 +1,161 @@
+# Company Agent Platform — Run and Environment Guide
+
+Practical guide for running the platform on Windows PowerShell (and Linux/macOS where noted).
+Verified 2026-12-04: backend tests 16/16 pass; frontend build succeeds.
+
+## Default Ports
+- Backend (Flask): http://localhost:5000
+- Frontend (Vite): http://localhost:5173
+- PostgreSQL: 5432
+- Redis: 6379
+- Nginx (prod): 80
+
+## Health-check URLs
+- Platform: http://localhost:5000/api/health
+- Orchestrator: http://localhost:5000/api/orchestrator/status
+- Agents: http://localhost:5000/api/agents
+
+---
+
+## 1. Initial Setup
+
+### Verify Python (3.11+)
+```powershell
+python --version   # or: py --version
+```
+
+### Verify Node.js and npm
+```powershell
+node --version
+npm --version
+```
+
+### Create Python virtual environment
+```powershell
+cd D:\Agent\backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### Install backend dependencies
+```powershell
+pip install -r requirements.txt
+```
+
+### Install frontend dependencies
+```powershell
+cd D:\Agent\frontend
+npm install
+```
+
+### Create environment file
+```powershell
+cd D:\Agent\backend
+Copy-Item .env.example .env
+# Edit .env and fill in Kilo Gateway credentials when available (optional)
+```
+
+### Database setup
+PostgreSQL + pgvector expected at `DATABASE_URL` (default localhost:5432). App starts without it and reports `database: not_configured`.
+```powershell
+docker-compose up -d postgres redis
+```
+
+### Redis setup
+Expected at `REDIS_URL` (default localhost:6379). Optional; reports `redis: not_configured` if absent.
+
+### Docker setup (full stack)
+```powershell
+cd D:\Agent
+docker-compose up -d
+```
+`nginx.conf` is now present and mounted by the nginx service (proxies `:80` → backend `:5000` + frontend `:5173`).
+
+---
+
+## 2. Running the Backend
+```powershell
+cd D:\Agent\backend
+.\.venv\Scripts\Activate.ps1
+python -m flask --app app run --debug
+```
+Backend serves on http://localhost:5000. Orchestrator + registry initialize at startup.
+
+Single-command dev (both services):
+```powershell
+cd D:\Agent
+py scripts\run_development.py
+```
+
+---
+
+## 3. Running the Frontend
+```powershell
+cd D:\Agent\frontend
+npm install
+npm run dev
+```
+Serves on http://localhost:5173 and proxies `/api` to http://localhost:5000.
+
+Build & preview:
+```powershell
+npm run build
+npm run preview
+```
+
+---
+
+## 4. Running Tests
+```powershell
+cd D:\Agent\backend
+.\.venv\Scripts\python.exe -m pytest -q
+```
+Expected: `16 passed`.
+
+---
+
+## 5. Production Execution
+Gunicorn:
+```powershell
+cd D:\Agent\backend
+.\.venv\Scripts\Activate.ps1
+pip install gunicorn
+gunicorn --bind 0.0.0.0:5000 --workers 4 app:create_app()
+```
+Docker Compose:
+```powershell
+cd D:\Agent
+docker-compose up -d
+```
+
+---
+
+## 6. Service Startup Order
+1. PostgreSQL (required for persistence; app starts degraded without it).
+2. Redis (optional).
+3. Backend (Flask/Gunicorn) — initializes orchestrator + six-agent registry.
+4. Frontend (Vite) — connects via `/api` proxy.
+5. Nginx (prod) — proxies `:80`.
+
+Startup dependency: backend → frontend.
+
+---
+
+## 7. Troubleshooting
+- **Missing env file:** copy `.env.example` to `.env`. Required vars validated; optional (Kilo, DB, Redis) degrade to `not_configured`.
+- **DB connection errors:** ensure PostgreSQL is running; foundation uses in-memory store so app starts regardless.
+- **Gateway config:** Kilo optional; absent creds → `kilo_gateway: not_configured`, no fake LLM.
+- **Frontend→backend failures:** confirm Flask on :5000; Vite proxies `/api`; check browser console.
+- **`ModuleNotFoundError: No module named 'app'`:** run from `backend/` or set `PYTHONPATH=backend`.
+- **`ImportError: No module named 'langgraph'`:** `pip install -r requirements.txt`.
+- **Task returns `pending_configuration`:** expected — agents await project-owner specifications. Truthful, not a failure.
+
+---
+
+## 8. Documentation Map
+- `docs/PROJECT_REVIEW_AND_GAP_ANALYSIS.md` — verified review & gaps
+- `docs/PROJECT_CONCEPT.md` — product concept
+- `docs/PROJECT_IMPLEMENTATION_PLAN.md` — roadmap
+- `docs/ARCHITECTURE.md`, `docs/ORCHESTRATOR_GUIDE.md`, `docs/AGENT_REGISTRY.md`
+- `docs/API_CONTRACTS.md`, `docs/ENVIRONMENT_GUIDE.md`, `docs/IMPLEMENTATION_STATUS.md`
+- `docs/agents/agent_0N/AGENT_CONCEPT.md` and `backend/app/agents/agent_0N/*` per-agent docs

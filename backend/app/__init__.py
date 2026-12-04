@@ -1,0 +1,103 @@
+"""Company Agent Platform Flask application factory."""
+
+from __future__ import annotations
+
+from flask import Flask, jsonify
+
+from app.config.settings import get_settings
+from app.core.logging import configure_logging, get_logger
+from app.core.exceptions import CompanyAgentError
+
+logger = get_logger(__name__)
+
+
+def create_app() -> Flask:
+    """Create and configure the Flask application.
+
+    Imports blueprints and initializes the orchestrator/registry inside
+    the factory so that importing the `app` package alone (e.g. for agent
+    unit tests) does not trigger the full route/orchestrator chain.
+    """
+    settings = get_settings()
+    configure_logging()
+
+    app = Flask(__name__)
+    app.config["SECRET_KEY"] = settings.secret_key
+    app.config["ENV"] = settings.flask_env
+    app.config["DEBUG"] = settings.flask_debug
+
+    # Import blueprints here (after package init) to avoid circular imports.
+    from app.api.routes import health as health_routes
+    from app.api.routes import agents as agents_routes
+    from app.api.routes import tasks as tasks_routes
+    from app.api.routes import orchestrator as orchestrator_routes
+
+    app.register_blueprint(health_routes.health_bp)
+    app.register_blueprint(agents_routes.agents_bp)
+    app.register_blueprint(tasks_routes.tasks_bp)
+    app.register_blueprint(orchestrator_routes.orchestrator_bp)
+
+    # Initialize the central orchestrator and agent registry once at startup.
+    with app.app_context():
+        from app.orchestration.orchestrator import get_orchestrator
+        from app.orchestration.agent_registry import get_agent_registry
+
+        get_orchestrator()
+        get_agent_registry()
+        logger.info("Flask application created; orchestrator and registry initialized")
+
+    @app.get("/")
+    def root():
+        return jsonify(
+            {
+                "success": True,
+                "name": "Company Agent Platform",
+                "version": "1.0.0-foundation",
+                "description": "Company Automation Intelligence Platform — foundation release",
+                "endpoints": {
+                    "health": "/api/health",
+                    "agents": "/api/agents",
+                    "agent_detail": "/api/agents/<agent_id>",
+                    "orchestrator_status": "/api/orchestrator/status",
+                    "submit_task": "/api/tasks",
+                    "task_status": "/api/tasks/<task_id>",
+                    "task_history": "/api/tasks",
+                },
+            }
+        )
+
+    @app.errorhandler(404)
+    def not_found(error):
+        return jsonify(
+            {
+                "success": False,
+                "error": "not_found",
+                "message": "The requested resource was not found.",
+            }
+        ), 404
+
+    @app.errorhandler(500)
+    def internal_error(error):
+        return jsonify(
+            {
+                "success": False,
+                "error": "internal_error",
+                "message": "An internal server error occurred.",
+            }
+        ), 500
+
+    @app.errorhandler(CompanyAgentError)
+    def handle_company_agent_error(error):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": error.code,
+                    "message": error.message,
+                    "details": error.details,
+                }
+            ),
+            error.status_code,
+        )
+
+    return app
