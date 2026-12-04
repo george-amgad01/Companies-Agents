@@ -454,12 +454,14 @@ class Agent04Output(BaseModel):
     agent_id: str = "agent_04"
     result: str = "completed"
     implemented: bool = True
+    mode: Literal["single", "batch_ranked"] = "batch_ranked"
     job_title: str
     total_submitted: int = Field(..., ge=1)
     evaluated_count: int = Field(..., ge=0)
     failed_count: int = Field(..., ge=0)
     scoring_config_used: ScoringConfig
     min_score_threshold: Optional[float] = None
+    evaluation: Optional[CandidateEvaluationReport] = None
     ranked_candidates: list[RankedCandidateEntry] = Field(default_factory=list)
     failed_candidates: list[FailedCandidateEntry] = Field(default_factory=list)
     human_review_notice: str = HUMAN_REVIEW_NOTICE
