@@ -47,7 +47,7 @@ class Agent04(BaseAgent):
     )
     agent_type = None
     status = "registered"
-    implementation_status = "pending_configuration"
+    implementation_status = "ready"
     registration_status = "registered"
     capabilities: list[str] = [
         "cv_text_extraction",
@@ -58,7 +58,7 @@ class Agent04(BaseAgent):
     ]
     input_schema: Dict[str, Any] = Agent04Input.model_json_schema()
     output_schema: Dict[str, Any] = Agent04Output.model_json_schema()
-    permission_requirements: list[str] = ["cv:read", "cv:score"]
+    permission_requirements: list[str] = []
     execution_interface = "orchestrator_dispatch"
 
     def __init__(self) -> None:

@@ -89,7 +89,7 @@ AGENT_CATALOG: list[dict[str, Any]] = [
             "candidate_ranking",
         ],
         "status": "registered",
-        "implementation_status": "pending_configuration",
+        "implementation_status": "ready",
         "registration_status": "registered",
         "input_schema": {},
         "output_schema": {},

@@ -47,7 +47,7 @@ def _base_jd() -> dict:
 def test_agent_metadata_and_validate_input():
     agent = _make_agent()
     assert agent.agent_id == "agent_04"
-    assert agent.implementation_status == "pending_configuration"
+    assert agent.implementation_status == "ready"
     assert agent.validate_input(
         {"job_description": _base_jd(), "cvs": [{"cv_text": "Python developer"}]}
     ) is True
