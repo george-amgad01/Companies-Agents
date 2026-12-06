@@ -47,9 +47,16 @@ def test_graph_routes_to_each_agent_placeholder():
                 "registration_checked": False,
             }
         )
-        assert result["status"] == "pending_configuration"
-        assert result["output"]["result"] == "pending_configuration"
-        assert result["output"]["implemented"] is False
+        if agent_id == "agent_04":
+            assert result["status"] != "pending_configuration"
+            assert result["output"]["result"] != "pending_configuration"
+        elif agent_id == "agent_03":
+            assert result["status"] != "pending_configuration"
+            assert result["output"]["result"] != "pending_configuration"
+        else:
+            assert result["status"] == "pending_configuration"
+            assert result["output"]["result"] == "pending_configuration"
+            assert result["output"]["implemented"] is False
 
 
 def test_graph_rejects_unknown_agent():
