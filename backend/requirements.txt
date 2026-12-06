@@ -7,7 +7,8 @@ python-dotenv==1.0.1
 requests==2.32.3
 
 # AI and orchestration (LangChain / LangGraph)
-langchain==1.5.2
+# langchain 1.5.2 is not published on PyPI; 1.4.10 is the current release.
+langchain==1.4.10
 langgraph==1.2.25
 
 # Database

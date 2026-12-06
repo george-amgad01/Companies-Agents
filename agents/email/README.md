@@ -1,98 +1,81 @@
 # Email — Agent README
 
-> **Status:** `pending_configuration`. Business responsibilities are **TBD — Project Owner Input Required** (master prompt §13). This README is the functional source of truth for the developer assigned to this agent. It does not invent business logic.
+> **Status:** `ready` — implemented, tested and connected to the dashboard.
+> **Internal ID:** `agent_01` · **Route:** `/agents/email` · **Code:** `backend/app/agents/agent_01/`
 
 ## 1. Agent Name and Overview
-- **Business name:** Email
-- **Internal ID:** `agent_01`
-- **Directory:** `agents/email`
-- **Frontend route:** `/agents/email`
-- **Display name:** Email
-- **Agent type:** TBD — pending owner agent-type framework
+The Email agent reads incoming email, summarises it and ranks the inbox by priority so the messages that actually need attention surface first. It is one of six specialists behind the single central orchestrator.
 
-The Email agent is one of six specialists behind the single central orchestrator. It is a registered slot that currently returns `pending_configuration`.
+- Agent type: **TBD** — the owner agent-type framework is still pending; nothing was invented here.
 
 ## 2. Main Purpose
-TBD — Project Owner Input Required. (Candidate family in the brief: inbound message / email intelligence — **not confirmed**.)
+Turn an inbox into a prioritised, explained list: every email gets a summary, its deadlines and required action, a CRITICAL/HIGH/MEDIUM/LOW classification with the evidence behind it, and a rank.
 
 ## 3. Business Problem It Solves
-TBD.
+People lose time triaging mail and miss real deadlines inside noise. Keyword rules ("urgent") make it worse. This agent extracts evidence (deadline proximity, requested action, sender role, business impact) and ranks accordingly.
 
-## 4. Target Users / Departments
-TBD (candidates: managers, employees, support).
+## 4. Main Responsibilities
+1. **Summarisation** — subject, sender, main topic, short summary, main points, important dates, required action, whether a reply is needed. English and Arabic.
+2. **Priority classification** — CRITICAL / HIGH / MEDIUM / LOW with an explanation, a score and a confidence value.
+3. **Ranking** — priority first, then the nearest deadline, then recency.
+4. **Persistence** — every analysis is stored and can be read back or reprocessed.
 
-## 5. Main Responsibilities
-TBD.
+## 5. Outside Scope
+- Sending, deleting, archiving or modifying real email. Import only.
+- Inventing deadlines, actions or senders that are not in the email.
+- Direct model-provider calls (Kilo Gateway only) or a competing orchestrator.
 
-## 6. Responsibilities Outside Scope
-- Inventing policies, limits, or entitlements.
-- Direct model-provider calls (Kilo Gateway only).
-- Bypassing or duplicating the central orchestrator.
-- Fabricating successful business results.
+## 6. How Priority Is Decided
+Weighted evidence, not keywords:
 
-## 7. Detailed Use Cases
-TBD.
+| Evidence | Effect |
+|---|---|
+| Nearest deadline (≤1 day, ≤3, ≤7, ≤14, ≤30, overdue) | +34 … +32, tapering to +2 |
+| Explicit action requested | +14 (+8 for an RSVP) |
+| Reply or confirmation expected | +4 |
+| Sender role (executive / manager / client / automated) | +16 / +12 / +8 / −14 |
+| Business-impact terms (outage, invoice, contract, legal…) | +10 (two or more) or +6 |
+| Time-pressure wording | +6, or +2 when nothing corroborates it |
+| Newsletter / promotion | −22, capped to LOW |
+| Announcement / FYI | −14 |
+| Meeting or scheduling | +10, capped at MEDIUM unless same-day or business impact |
 
-## 8. Expected Input
-TBD. Currently a generic JSON object.
+Thresholds: CRITICAL ≥ 75, HIGH ≥ 52, MEDIUM ≥ 28, else LOW. A bare "urgent" is recorded and explicitly discounted; the explanation says so.
 
-## 9. Expected Output
-Structured dict; currently `{"agent_id":"agent_01","result":"pending_configuration","implemented":false}`.
+## 7. Input
+`POST /api/agents/email/emails` with one email, a list, or `{"emails": [...]}`:
 
-## 10. Main Workflow (step by step)
-1. Task submitted via `POST /api/tasks` with `agent_id=agent_01`.
-2. Orchestrator validates registration and routes to the `agent_agent_01` node.
-3. `Agent01.execute(input)` runs (currently placeholder).
-4. Structured result stored in task state; visible at `/agents/email`.
+```json
+{"sender": "manager@company.com", "sender_name": "Sara Adel (HR Manager)",
+ "subject": "Contract signature needed",
+ "body": "Please sign the contract by tomorrow 4 PM so payroll is not delayed.",
+ "message_id": "<optional-provider-id>", "received_at": "2026-12-06T09:00:00Z"}
+```
 
-## 11. Agent Architecture
-`BaseAgent` subclass in `backend/app/agents/agent_01/agent.py`; schemas in `schemas.py`; tools in `tools.py`. Hybrid control expected pending spec.
+`sender` is required, plus a `subject` or a `body`. Duplicates are rejected by a stable key (`message_id`, else a content fingerprint).
 
-## 12. Required Tools and Integrations
-TBD. All LLM access via `KiloGatewayClient`.
+## 8. Output
+Stored per email: summary, main topic, key points, deadlines (text + resolved date + days remaining), required action, reply-required flag, priority level, score, explanation, signals, confidence, language, engine, LLM status, processing status and rank.
 
-## 13. Data Requirements
-TBD (authoritative sources named by owner).
+## 9. Workflow
+1. Email imported (API, orchestrator action, or the dashboard's import panel).
+2. Kilo Gateway analyses it with a strict JSON contract (validated with Pydantic; one repair retry).
+3. If Kilo Gateway is not configured or fails, the deterministic engine runs and the record is labelled `engine: heuristic` with `llm_status` saying why. Nothing is invented.
+4. The analysis is persisted, all emails are re-ranked, and the dashboard shows the result.
 
-## 14. Interaction With Other Agents
-None assigned. Only via orchestrator-approved workflows.
+## 10. Agent Architecture
+`backend/app/agents/agent_01/`:
+`agent.py` (BaseAgent contract + actions) · `service.py` (workflow) · `analyzer.py` (deterministic engine) · `llm.py` (Kilo Gateway + JSON validation) · `prompts.py` · `deadlines.py` · `priority.py` · `text.py` · `schemas.py` · `samples.py` · `tools.py`.
+Storage: `backend/app/models/email.py` + `backend/app/repositories/email_repository.py`.
+API: `backend/app/api/routes/email_agent.py`. Dashboard: `frontend/src/js/components/email-agent-dashboard.js`.
 
-## 15. Integration With the Central Orchestrator
-Auto-registered via `BaseAgent.__init_subclass__`; slot `agent_01` in the catalog/registry; keep both in sync. See `AGENT_INFORMATION_AND_RESTRICTIONS.md` §C.
+## 11. Orchestrator Integration
+Registered through `BaseAgent` (`agent_id="agent_01"`), loaded by `app.agents.load_agent_implementations()`. Actions: `status, stats, list_ranked, get_email, import_emails, process_email, reprocess_email, process_pending, analyze_email, load_samples`.
 
-## 16. Implementation Phases
-1. Spec received. 2. Schemas. 3. Tools/permissions. 4. `execute`. 5. Mark ready. 6. Tests.
+## 12. Testing
+`backend/tests/unit/test_email_*.py` and `backend/tests/integration/test_email_agent_api.py` cover summarisation, deadline extraction, priority classification and ranking, empty content, duplicates, persistence, API responses, LLM failure handling and the dashboard contract.
 
-## 17. Detailed Development Plan
-- **First:** obtain owner spec; define input/output Pydantic models.
-- **Modules:** complete `agent.py`, `schemas.py`, `tools.py`.
-- **Input:** via orchestrator `state["input"]`.
-- **Workflow:** deterministic steps + bounded AI where language is involved.
-- **Shared platform:** Kilo Gateway, config, logging, repositories (future).
-- **Return:** structured dict; never fabricate.
-- **Tests:** unit + contract + orchestrator route.
-- **Before integration:** `implementation_status="ready"` in class and catalog slot; `/api/tasks` returns real result.
-
-## 18. Required Backend Modules
-`backend/app/agents/agent_01/*` (code); shared `orchestration/*`, `integrations/kilo_gateway`.
-
-## 19. Required Frontend Functionality
-Page `/agents/email` (built): overview, workspace (JSON), execution info, workflow, docs. Add business fields once specified.
-
-## 20. Testing Strategy
-Unit (schema/execute), contract (BaseAgent), orchestration (route to `agent_01`), acceptance (business criteria).
-
-## 21. Acceptance Criteria
-Defined with spec (accuracy, latency, safety, verification). Until then: returns `pending_configuration` truthfully.
-
-## 22. Current Implementation Status
-Placeholder — registered, importable, returns `pending_configuration`. **Implemented and tested.**
-
-## 23. Known Limitations
-No business logic; no tools; no Kilo usage; in-memory task store.
-
-## 24. Pending Dependencies and Decisions
-Owner specification; agent-type framework; Kilo Gateway credentials; data-source access.
-
-## Candidate Context (illustrative only — NOT an assignment)
-Brief "inbound message / email intelligence" family is referenced only to aid owner mapping; not assigned.
+## 13. Known Limitations
+- No email provider is connected: emails are imported, never fetched, sent or deleted.
+- The LLM path is only exercised with a stubbed gateway in tests; a live Kilo Gateway call needs credentials.
+- Priority is heuristic (deterministic engine) or model-based (Kilo Gateway); it is an aid, not an authority.

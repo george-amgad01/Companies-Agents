@@ -92,6 +92,14 @@ SIGNAL_LABELS = {
 }
 
 
+def is_promotional(text: str) -> bool:
+    """True for newsletters and marketing mail (an unsubscribe link or 2+ markers)."""
+    lowered = (text or "").lower()
+    return "unsubscribe" in lowered or sum(
+        1 for marker in PROMO_MARKERS if marker in lowered
+    ) >= 2
+
+
 def priority_rank_value(level: Optional[str]) -> int:
     """Numeric weight used for ordering (CRITICAL highest)."""
     return PRIORITY_ORDER.get((level or "").upper(), 0)
@@ -276,7 +284,7 @@ def score_priority(
     # A newsletter or promotion is LOW by definition, whatever urgency wording
     # it carries. Requiring an unsubscribe link or two promo markers keeps a
     # legitimate invoice that happens to say "offer" out of this rule.
-    promo_strong = ("unsubscribe" in text) or len(promo_hits) >= 2
+    promo_strong = is_promotional(text)
     if promo_strong:
         # Marketing urgency ("today only", "expires soon") is not a real
         # deadline, so those signals are dropped rather than trusted.

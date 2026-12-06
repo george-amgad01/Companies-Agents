@@ -1,10 +1,10 @@
 # Agent 01 — Implementation Plan
 
-**Agent ID:** `agent_01` · **Status:** pending_configuration
-**Gate:** Do not implement business logic until the owner specification (master prompt §19) is supplied and mapped.
+**Agent ID:** `agent_01` · **Status:** ready (implemented, tested)
+**Gate:** cleared — the owner specification was supplied on 2026-12-06 and mapped below. Report: `docs/EMAIL_AGENT_REPORT.md`.
 
 ## 1. Current Implementation Status
-Placeholder. `agent.py` returns `pending_configuration`; `schemas.py`/`tools.py` are placeholders; registered in the six-slot registry. Verified: routes return `pending_configuration`.
+Implemented. `agent.py` dispatches ten actions, `service.py` runs import → analyse → persist → rank, `llm.py` calls Kilo Gateway with a validated JSON contract, `analyzer.py` is the deterministic fallback, and `schemas.py`/`tools.py` describe the real input/output. Verified: `backend` tests 76 passed; `/api/agents/email/*` returns real data; the dashboard renders it.
 
 ## 2. Required Functionality
 TBD — Project Owner Input Required.

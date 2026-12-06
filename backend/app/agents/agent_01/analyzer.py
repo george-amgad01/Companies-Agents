@@ -143,6 +143,10 @@ def analyze_email(
         # then restate its sentences instead of being silently empty.
         key_points = [text_utils.truncate(sentence, 220) for sentence in sentences[:3]]
     deadlines = deadline_module.extract_deadlines(email.subject, cleaned_body, reference)
+    if priority_module.is_promotional(f"{email.subject}\n{cleaned_body}"):
+        # "today only" and "until Friday" in a newsletter are marketing
+        # urgency, not deadlines; only explicit calendar dates survive.
+        deadlines = [d for d in deadlines if d.kind == "explicit_date"]
     required_action, action_kind = find_required_action(sentences)
     reply_required = _reply_required(sentences, action_kind, required_action)
     topic = detect_topic(email.subject, cleaned_body)
