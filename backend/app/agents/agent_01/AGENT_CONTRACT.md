@@ -63,7 +63,7 @@ Only via orchestrator-approved workflows; never call another agent directly. Mes
 ## Section C — Project-Owner Specification
 
 **Status: supplied 2026-12-06** ("Implement the Email Agent in the Existing Companies-Agents Project").
-Implemented responsibilities: email summarisation (subject, sender, summary, key points, deadlines, required action, reply needed) and priority classification/ranking (CRITICAL/HIGH/MEDIUM/LOW with explanation, confidence and deadline-aware ordering). Full mapping, files and test results: `docs/EMAIL_AGENT_REPORT.md`.
+Implemented responsibilities: email summarisation (subject, sender, summary, key points, deadlines, required action, reply needed) and priority classification/ranking (CRITICAL/HIGH/MEDIUM/LOW with explanation, confidence and deadline-aware ordering).
 
 The original placeholder text is kept below for traceability.
 

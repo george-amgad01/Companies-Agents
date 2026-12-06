@@ -22,7 +22,6 @@
 - API: `/api/agents/email/{status,stats,emails,ranked,process,analyze,samples}` plus per-email summary/priority/process endpoints.
 - Dashboard: the existing `/agents/email` page now renders live stats, priority filters, the ranked list and a full analysis panel.
 - Verified: `python -m pytest -q` -> 76 passed; live Flask run with the sample set -> 8 emails processed (2 CRITICAL, 1 HIGH, 2 MEDIUM, 3 LOW); frontend build succeeds; screenshots captured in the delivery folder.
-- Report: `docs/EMAIL_AGENT_REPORT.md`.
 
 ## 2. Implemented but Not Externally Verified
 - Docker Compose multi-service startup (written; not run here).

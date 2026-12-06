@@ -9,7 +9,7 @@
 - Frontend route: `/agents/email`
 - Display name: Email
 - Agent type: **TBD — pending owner agent-type framework**
-- **Implementation status: `ready`** (specification supplied 2026-12-06, see `docs/EMAIL_AGENT_REPORT.md`)
+- **Implementation status: `ready`** (specification supplied 2026-12-06)
 - Main responsibilities: summarise incoming email (subject, sender, topic, key points, dates, required action, reply needed); classify priority as CRITICAL/HIGH/MEDIUM/LOW with an explanation and confidence; rank the inbox by priority, then nearest deadline, then recency; persist every analysis.
 - Scope boundaries: import and analysis only — the agent never sends, deletes, archives or modifies real email.
 - Prohibited: inventing deadlines, actions or senders; direct provider calls; competing orchestration; fabricated results or a fabricated LLM status.

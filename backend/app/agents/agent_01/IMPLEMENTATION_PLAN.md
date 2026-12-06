@@ -1,7 +1,7 @@
 # Agent 01 — Implementation Plan
 
 **Agent ID:** `agent_01` · **Status:** ready (implemented, tested)
-**Gate:** cleared — the owner specification was supplied on 2026-12-06 and mapped below. Report: `docs/EMAIL_AGENT_REPORT.md`.
+**Gate:** cleared — the owner specification was supplied on 2026-12-06 and mapped below.
 
 ## 1. Current Implementation Status
 Implemented. `agent.py` dispatches ten actions, `service.py` runs import → analyse → persist → rank, `llm.py` calls Kilo Gateway with a validated JSON contract, `analyzer.py` is the deterministic fallback, and `schemas.py`/`tools.py` describe the real input/output. Verified: `backend` tests 76 passed; `/api/agents/email/*` returns real data; the dashboard renders it.
