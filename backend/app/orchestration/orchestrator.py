@@ -29,6 +29,11 @@ class CentralOrchestrator:
     """
 
     def __init__(self) -> None:
+        # Import agent modules first so BaseAgent registration happens before
+        # the graph binds each agent slot to its implementation.
+        from app.agents import load_agent_implementations
+
+        load_agent_implementations()
         self._graph = build_graph()
         self._initialized = True
         logger.info("Central orchestrator initialized")
@@ -123,14 +128,34 @@ class CentralOrchestrator:
         registry = get_agent_registry()
         agents = registry.list_agents()
         ready = sum(1 for a in agents if a.get("implementation_status") == "ready")
+        kilo_status = "not_configured"
+        try:
+            from app.integrations.kilo_gateway import get_kilo_client
+
+            kilo_status = (
+                "configured" if get_kilo_client().is_configured() else "not_configured"
+            )
+        except Exception:  # pragma: no cover - defensive
+            kilo_status = "error"
+
+        database_status = "not_configured"
+        try:
+            from app.repositories.email_repository import get_email_repository
+
+            database = get_email_repository().status()
+            if database.get("reachable"):
+                database_status = f"{database['dialect']}:ready"
+        except Exception:  # pragma: no cover - defensive
+            database_status = "error"
+
         return {
             "success": True,
             "status": "healthy",
             "orchestrator": "operational",
             "agents_registered": registry.agent_count(),
             "agents_ready": ready,
-            "kilo_gateway": "not_configured",
-            "database": "not_configured",
+            "kilo_gateway": kilo_status,
+            "database": database_status,
             "redis": "not_configured",
             "version": "1.0.0-foundation",
         }

@@ -54,4 +54,4 @@ def test_registry_uses_catalog():
     assert email["name"] == "Email"
     assert email["directory"] == "email"
     assert email["route"] == "/agents/email"
-    assert email["implementation_status"] == "pending_configuration"
+    assert email["implementation_status"] == "ready"

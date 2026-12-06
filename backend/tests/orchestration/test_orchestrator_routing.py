@@ -30,9 +30,10 @@ def test_all_agents_are_registered():
         assert registry.is_registered(f"agent_{i:02d}") is True
 
 
-def test_graph_routes_to_each_agent_placeholder():
+def test_graph_routes_unimplemented_agents_to_the_placeholder():
     graph = build_graph()
-    for i in range(1, 7):
+    # agent_01 (Email) has a real implementation; the other five slots do not.
+    for i in range(2, 7):
         agent_id = f"agent_{i:02d}"
         result = graph.invoke(
             {
@@ -68,3 +69,23 @@ def test_graph_rejects_unknown_agent():
         }
     )
     assert result["status"] == "failed"
+
+
+def test_graph_executes_the_email_agent():
+    graph = build_graph()
+    result = graph.invoke(
+        {
+            "task_id": "test_agent_01",
+            "agent_id": "agent_01",
+            "input": {"action": "status"},
+            "status": "submitted",
+            "error": None,
+            "history": [],
+            "current_step": "submitted",
+            "permission_checked": False,
+            "registration_checked": False,
+        }
+    )
+    assert result["status"] == "completed"
+    assert result["output"]["result"] == "success"
+    assert result["output"]["data"]["agent_id"] == "agent_01"

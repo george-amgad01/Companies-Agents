@@ -36,6 +36,26 @@ class KiloGatewaySettings(BaseModel):
     )
 
 
+class EmailAgentSettings(BaseModel):
+    """Configuration for the Email Agent (agent_01)."""
+
+    database_url: Optional[str] = Field(
+        default=None,
+        description="Optional database URL override used only by the Email Agent tables",
+    )
+    allow_sqlite_fallback: bool = Field(
+        default=True,
+        description="Use a local SQLite file when the configured database is unreachable",
+    )
+    sqlite_path: Optional[str] = Field(
+        default=None, description="SQLite file used by the fallback"
+    )
+    llm_enabled: bool = Field(
+        default=True,
+        description="Allow Kilo Gateway calls; deterministic analysis is the fallback",
+    )
+
+
 class AppSettings(BaseModel):
     flask_env: str = Field(default="development", description="Flask environment")
     flask_debug: bool = Field(default=True, description="Flask debug mode")
@@ -48,6 +68,7 @@ class AppSettings(BaseModel):
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     kilo_gateway: KiloGatewaySettings = Field(default_factory=KiloGatewaySettings)
+    email_agent: EmailAgentSettings = Field(default_factory=EmailAgentSettings)
 
     @classmethod
     def from_env(cls) -> "AppSettings":
@@ -58,6 +79,16 @@ class AppSettings(BaseModel):
             timeout_seconds=int(os.getenv("KILO_GATEWAY_TIMEOUT_SECONDS", "30")),
         )
         kilo.configured = bool(kilo.base_url and kilo.api_key)
+
+        email_agent = EmailAgentSettings(
+            database_url=os.getenv("EMAIL_AGENT_DATABASE_URL") or None,
+            allow_sqlite_fallback=os.getenv(
+                "EMAIL_AGENT_ALLOW_SQLITE_FALLBACK", "true"
+            ).lower()
+            == "true",
+            sqlite_path=os.getenv("EMAIL_AGENT_SQLITE_PATH") or None,
+            llm_enabled=os.getenv("EMAIL_AGENT_LLM_ENABLED", "true").lower() == "true",
+        )
 
         return cls(
             flask_env=os.getenv("FLASK_ENV", "development"),
@@ -78,6 +109,7 @@ class AppSettings(BaseModel):
                 redis_enabled=os.getenv("REDIS_ENABLED", "true").lower() == "true",
             ),
             kilo_gateway=kilo,
+            email_agent=email_agent,
         )
 
 

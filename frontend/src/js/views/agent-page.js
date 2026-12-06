@@ -5,6 +5,7 @@
 import { api } from "../api/api.js";
 import { statusBadge, escapeHtml } from "../components/status-badge.js";
 import { getProfile } from "../profiles.js";
+import { renderEmailAgentDashboard } from "../components/email-agent-dashboard.js";
 
 export async function renderAgentPage(outlet, catalog, directory) {
   const agent =
@@ -19,6 +20,9 @@ export async function renderAgentPage(outlet, catalog, directory) {
   }
 
   const profile = getProfile(directory);
+  // The Email Agent has a real workspace; the other five slots are still
+  // waiting for their owner specification.
+  const isEmailAgent = agent.agent_id === "agent_01";
   const docs = `agents/${escapeHtml(directory)}/README.md` +
     ` · agents/${escapeHtml(directory)}/AGENT_INFORMATION_AND_RESTRICTIONS.md`;
 
@@ -56,13 +60,17 @@ export async function renderAgentPage(outlet, catalog, directory) {
 
     <section class="card">
       <h2 class="section-title">B. Agent Workspace</h2>
-      <p class="muted">Business-specific fields are pending the project owner specification. Submit a JSON task through the central orchestrator.</p>
+      ${
+        isEmailAgent
+          ? '<div id="email-agent-root"><div class="loading"></div></div>'
+          : `<p class="muted">Business-specific fields are pending the project owner specification. Submit a JSON task through the central orchestrator.</p>
       <div class="submit-form">
         <label for="agent-input">Task input (JSON)</label>
         <textarea id="agent-input" rows="5">{}</textarea>
         <button id="agent-submit" class="btn">Submit to Orchestrator</button>
         <div id="agent-form-msg"></div>
-      </div>
+      </div>`
+      }
     </section>
 
     <section class="card">
@@ -110,6 +118,12 @@ export async function renderAgentPage(outlet, catalog, directory) {
       exec.classList.remove("empty");
       exec.innerHTML = `<div class="error-msg">${escapeHtml(err.message || String(err))}</div>`;
     }
+  }
+
+  if (isEmailAgent) {
+    const emailRoot = document.getElementById("email-agent-root");
+    if (emailRoot) await renderEmailAgentDashboard(emailRoot);
+    return;
   }
 
   btn.onclick = async () => {
