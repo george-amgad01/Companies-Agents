@@ -164,7 +164,10 @@ class Agent03Input(BaseModel):
     note: Optional[str] = Field(
         default=None,
         max_length=MAX_NOTE_LENGTH,
-        description="Optional reviewer or transition note.",
+        description=(
+            "Optional reviewer or transition note (free text stored for audit; "
+            "must not contain customer personal data)."
+        ),
     )
 
     @field_validator("channel", mode="before")
@@ -253,6 +256,7 @@ class StatusHistoryEntry(BaseModel):
     status: ComplaintStatus
     at: str
     by: str
+    # Note is free text kept for audit; callers must not put customer PII here.
     note: Optional[str] = None
 
 
@@ -265,6 +269,7 @@ class ApprovalRecord(BaseModel):
     # authenticated until platform login/auth exists.
     approved_by: Optional[str] = None
     decision: Optional[ApprovalDecision] = None
+    # Note is free text kept for audit; callers must not put customer PII here.
     note: Optional[str] = None
     recorded_at: Optional[str] = None
 
@@ -290,9 +295,7 @@ class Agent03Output(BaseModel):
     approval_record: Optional[ApprovalRecord] = None
     status_history: List[StatusHistoryEntry] = Field(default_factory=list)
     channel: ComplaintChannel = "web"
-    subject: str = ""
     received_date: Optional[str] = None
-    attachments: List[AttachmentMetadata] = Field(default_factory=list)
     language_detected: LanguageCode = "unknown"
     abusive_language_detected: bool = False
     analysis_source: str = "deterministic_rules"

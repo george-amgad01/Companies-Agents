@@ -65,6 +65,8 @@ def test_normal_complaint():
     assert res["status"] == "assigned"
     assert res["escalation_required"] is False
     assert res["needs_human_review"] is False
+    assert "subject" not in res
+    assert "attachments" not in res
     assert "delivery" in res["category_reason"].lower() or "delayed" in res["category_reason"].lower()
     assert res["department_reason"]
     assert res["priority_reason"]
@@ -520,6 +522,8 @@ def test_contact_hash_uses_hmac_sha256_not_plain_sha256(monkeypatch):
 def test_no_pii_or_complaint_content_logged_or_stored(caplog):
     secret_name = "Zainab Testperson"
     secret_contact = "zainab.private@example.com"
+    secret_subject = "Delivery subject for Zainab"
+    secret_attachment = "zainab_receipt.pdf"
     secret_body = "My parcel delivery is delayed at secret street 99."
 
     with caplog.at_level(logging.DEBUG):
@@ -528,18 +532,28 @@ def test_no_pii_or_complaint_content_logged_or_stored(caplog):
                 customer_name=secret_name,
                 customer_contact=secret_contact,
                 channel="email",
-                subject="Delivery issue",
+                subject=secret_subject,
                 message=secret_body,
+                attachments=[secret_attachment],
             )
         )
 
     assert secret_name not in caplog.text
     assert secret_contact not in caplog.text
+    assert secret_subject not in caplog.text
+    assert secret_attachment not in caplog.text
     assert secret_body not in caplog.text
+
+    assert "subject" not in res
+    assert "attachments" not in res
 
     stored = get_complaint_record(res["complaint_id"])
     assert stored is not None
     assert "customer_name" not in stored
     assert "customer_contact" not in stored
+    assert "subject" not in stored
+    assert "attachments" not in stored
     assert secret_contact not in str(stored)
+    assert secret_subject not in str(stored)
+    assert secret_attachment not in str(stored)
     assert secret_body not in str(stored)

@@ -1004,9 +1004,7 @@ def _record_to_output(record: Dict[str, Any], action: str, message: str) -> Dict
         approval_record=record.get("approval_record"),
         status_history=list(record.get("status_history", [])),
         channel=record["channel"],
-        subject=record["subject"],
         received_date=record.get("received_date"),
-        attachments=list(record.get("attachments", [])),
         language_detected=record.get("language_detected", "unknown"),
         abusive_language_detected=record.get("abusive_language_detected", False),
         analysis_source="deterministic_rules",
@@ -1146,9 +1144,7 @@ def submit_complaint(
         "approval_record": approval_record,
         "status_history": history,
         "channel": complaint.channel,
-        "subject": raw_subject,
         "received_date": complaint.date,
-        "attachments": list(complaint.attachments),
         "language_detected": language_detected,
         "abusive_language_detected": abusive_detected,
     }
@@ -1210,6 +1206,8 @@ def transition_complaint_status(
             record["escalation_required"] = True
             record["approval_record"] = ApprovalRecord(required=True, status="pending")
 
+        # Reviewer note is free text retained in status_history for audit;
+        # callers must not place customer personal data in notes.
         record["status_history"].append(
             StatusHistoryEntry(
                 status=target_status,
@@ -1277,6 +1275,8 @@ def record_escalation_approval(
         if decision == "rejected":
             record["escalation_required"] = False
 
+        # Reviewer note is free text retained in approval_record/status_history
+        # for audit; callers must not place customer personal data in notes.
         record["status_history"].append(
             StatusHistoryEntry(
                 status="assigned",

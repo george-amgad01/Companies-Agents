@@ -12,26 +12,17 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from app.agents.agent_03.tools import reset_complaint_store
-from app.agents.base import base_agent as base_agent_mod
 
 
 @pytest.fixture(autouse=True)
 def clean_state():
-    """Keep the temporary store and BaseAgent class registry clean around each test."""
-    had_prev = "agent_03" in base_agent_mod._REGISTERED_AGENTS
-    prev_cls = base_agent_mod._REGISTERED_AGENTS.get("agent_03")
+    """Reset the temporary complaint store around each test."""
     reset_complaint_store()
     yield
     reset_complaint_store()
-    if had_prev and prev_cls is not None:
-        base_agent_mod._REGISTERED_AGENTS["agent_03"] = prev_cls
-    else:
-        base_agent_mod._REGISTERED_AGENTS.pop("agent_03", None)
 
 
 def _make_agent():
-    # Import inside helper/test so pytest collection does not mutate shared
-    # BaseAgent._REGISTERED_AGENTS before orchestration placeholder tests run.
     from app.agents.agent_03.agent import Agent03
 
     return Agent03()
@@ -42,12 +33,13 @@ def test_agent_metadata_and_status_report():
     meta = agent.metadata()
     assert meta["agent_id"] == "agent_03"
     assert meta["name"] == "Customer Complaints"
-    assert meta["implementation_status"] == "pending_configuration"
+    assert meta["implementation_status"] == "ready"
+    assert meta["permission_requirements"] == []
     assert "complaint_classification" in meta["capabilities"]
     assert meta["input_schema"]
     assert meta["output_schema"]
     status = agent.status_report()
-    assert status["available"] is False
+    assert status["available"] is True
 
 
 def test_validate_input_and_invalid_inputs_return_safe_errors():
@@ -111,14 +103,18 @@ def test_execute_submit_scenarios_and_privacy(caplog):
     assert normal["department"] == "logistics_and_fulfillment"
     assert normal["status"] == "assigned"
     assert normal["escalation_required"] is False
-    assert normal["implemented"] is False
+    assert normal["implemented"] is True
 
-    # JSON serializable & zero PII in response or logs
+    # JSON serializable & sensitive fields omitted from response and logs
     dumped = json.dumps(normal)
     assert "customer_name" not in normal
     assert "customer_contact" not in normal
+    assert "subject" not in normal
+    assert "attachments" not in normal
     assert secret_name not in dumped
     assert secret_contact not in dumped
+    assert "Late shipment" not in dumped
+    assert "tracking.png" not in dumped
     assert secret_name not in caplog.text
     assert secret_contact not in caplog.text
     assert secret_body not in caplog.text
@@ -290,14 +286,9 @@ def test_execute_transition_and_approval_lifecycle():
     assert rejected["approval_record"]["status"] == "rejected"
 
 
-def test_orchestrator_dispatch_and_task_api_with_agent03_imported_in_test():
-    # Import Agent03 ONLY inside this test to register it on BaseAgent without
-    # modifying shared startup files or breaking placeholder routing tests.
+def test_orchestrator_dispatch_and_task_api_with_agent03():
     from app import create_app
-    from app.agents.agent_03.agent import Agent03
     from app.orchestration.graph_builder import build_graph
-
-    base_agent_mod._REGISTERED_AGENTS["agent_03"] = Agent03
 
     # 1) Direct LangGraph dispatch
     graph = build_graph()

@@ -150,6 +150,7 @@ def build_graph():
     a lightweight fallback executor so the application can still start
     and route tasks through the same interface.
     """
+    import app.agents.agent_03.agent  # noqa: F401
     import app.agents.agent_04.agent  # noqa: F401
 
     try:

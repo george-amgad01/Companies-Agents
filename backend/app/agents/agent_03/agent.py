@@ -8,8 +8,6 @@ Privacy & Safety:
   - Never logs complaint content, customer names, or customer contacts.
   - Invalid inputs return ``self.report_error(...)`` without raising to the
     orchestrator and without echoing sensitive input text.
-  - ``implementation_status`` stays ``"pending_configuration"`` until full
-    verification and shared-registry sign-off are completed.
 """
 
 from __future__ import annotations
@@ -48,7 +46,7 @@ class Agent03(BaseAgent):
     )
     agent_type = None
     status = "registered"
-    implementation_status = "pending_configuration"
+    implementation_status = "ready"
     registration_status = "registered"
     capabilities = [
         "complaint_classification",
@@ -59,13 +57,7 @@ class Agent03(BaseAgent):
     ]
     input_schema: Dict[str, Any] = Agent03Input.model_json_schema()
     output_schema: Dict[str, Any] = Agent03Output.model_json_schema()
-    permission_requirements = [
-        "complaints:read",
-        "complaints:classify",
-        "complaints:prioritize",
-        "complaints:write_status",
-        "complaints:approve_escalation",
-    ]
+    permission_requirements: list[str] = []
     execution_interface = "orchestrator_dispatch"
 
     def __init__(self, config: Optional[ComplaintsConfig] = None) -> None:

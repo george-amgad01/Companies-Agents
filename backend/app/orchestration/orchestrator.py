@@ -17,27 +17,37 @@ logger = get_logger(__name__)
 # In-memory task store (replaced by PostgreSQL-backed repository in later phases).
 _task_store: dict[str, dict[str, Any]] = {}
 
-# Keys whose values must be redacted before storing task records, metadata, or
-# history. Teammates may add keys for other agents here without altering the helper.
-SENSITIVE_INPUT_KEYS: frozenset[str] = frozenset({"cv_text", "cv_file_base64"})
+# Mapping from agent_id to keys whose values must be redacted before storing
+# task records, metadata, or history. Kept per-agent so redacting a key for
+# one agent (e.g. "message" for agent_03) never hides inputs of other agents.
+SENSITIVE_INPUT_KEYS_BY_AGENT: dict[str, frozenset[str]] = {
+    "agent_03": frozenset(
+        {"message", "customer_name", "customer_contact", "subject", "attachments"}
+    ),
+    "agent_04": frozenset({"cv_text", "cv_file_base64"}),
+}
 
 
-def _redact_sensitive_fields(value: Any) -> Any:
+def _redact_sensitive_fields(
+    value: Any, sensitive_keys: frozenset[str] = frozenset()
+) -> Any:
     """Recursively replace sensitive key values with a short length placeholder."""
+    if not sensitive_keys:
+        return value
     if isinstance(value, dict):
         redacted: dict[str, Any] = {}
         for key, item in value.items():
-            if key in SENSITIVE_INPUT_KEYS:
+            if key in sensitive_keys:
                 redacted[key] = (
                     f"[redacted: {len(item)} chars]"
                     if isinstance(item, str)
                     else "[redacted]"
                 )
             else:
-                redacted[key] = _redact_sensitive_fields(item)
+                redacted[key] = _redact_sensitive_fields(item, sensitive_keys)
         return redacted
     if isinstance(value, list):
-        return [_redact_sensitive_fields(item) for item in value]
+        return [_redact_sensitive_fields(item, sensitive_keys) for item in value]
     return value
 
 
@@ -83,15 +93,16 @@ class CentralOrchestrator:
 
         raw_input = input or {}
         raw_metadata = metadata or {}
+        sensitive_keys = SENSITIVE_INPUT_KEYS_BY_AGENT.get(agent_id, frozenset())
 
         task_record: dict[str, Any] = {
             "task_id": task_id,
             "agent_id": agent_id,
             "status": "submitted",
-            "input": _redact_sensitive_fields(raw_input),
+            "input": _redact_sensitive_fields(raw_input, sensitive_keys),
             "output": None,
             "error": None,
-            "metadata": _redact_sensitive_fields(raw_metadata),
+            "metadata": _redact_sensitive_fields(raw_metadata, sensitive_keys),
             "created_at": now,
             "updated_at": now,
             "history": [{"step": "submitted", "status": "submitted", "at": now}],
@@ -119,7 +130,7 @@ class CentralOrchestrator:
             task_record["output"] = result_state.get("output")
             task_record["error"] = result_state.get("error")
             task_record["history"] = _redact_sensitive_fields(
-                result_state.get("history", task_record["history"])
+                result_state.get("history", task_record["history"]), sensitive_keys
             )
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception("Task execution failed for %s", task_id)
