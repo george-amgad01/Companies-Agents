@@ -10,6 +10,7 @@ import { buildNav, setActiveNav } from "./components/nav.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderAgentPage } from "./views/agent-page.js";
 import { renderOrchestrator } from "./views/orchestrator.js";
+import { renderCvRolePage } from "../agents/cv_role/cv-role-page.js";
 
 let catalog = [];
 
@@ -48,6 +49,8 @@ async function route() {
     await renderDashboard(outlet, catalog);
   } else if (path === "/orchestrator") {
     await renderOrchestrator(outlet, catalog);
+  } else if (path === "/agents/cv_role") {
+    await renderCvRolePage(outlet, catalog);
   } else {
     const m = path.match(/^\/agents\/([^/]+)$/);
     if (m) {
