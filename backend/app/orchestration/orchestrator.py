@@ -17,6 +17,29 @@ logger = get_logger(__name__)
 # In-memory task store (replaced by PostgreSQL-backed repository in later phases).
 _task_store: dict[str, dict[str, Any]] = {}
 
+# Keys whose values must be redacted before storing task records, metadata, or
+# history. Teammates may add keys for other agents here without altering the helper.
+SENSITIVE_INPUT_KEYS: frozenset[str] = frozenset({"cv_text", "cv_file_base64"})
+
+
+def _redact_sensitive_fields(value: Any) -> Any:
+    """Recursively replace sensitive key values with a short length placeholder."""
+    if isinstance(value, dict):
+        redacted: dict[str, Any] = {}
+        for key, item in value.items():
+            if key in SENSITIVE_INPUT_KEYS:
+                redacted[key] = (
+                    f"[redacted: {len(item)} chars]"
+                    if isinstance(item, str)
+                    else "[redacted]"
+                )
+            else:
+                redacted[key] = _redact_sensitive_fields(item)
+        return redacted
+    if isinstance(value, list):
+        return [_redact_sensitive_fields(item) for item in value]
+    return value
+
 
 class CentralOrchestrator:
     """Central orchestrator coordinating all six registered agents.
@@ -58,29 +81,32 @@ class CentralOrchestrator:
         task_id = f"task_{uuid.uuid4().hex[:12]}"
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
+        raw_input = input or {}
+        raw_metadata = metadata or {}
+
         task_record: dict[str, Any] = {
             "task_id": task_id,
             "agent_id": agent_id,
             "status": "submitted",
-            "input": input or {},
+            "input": _redact_sensitive_fields(raw_input),
             "output": None,
             "error": None,
-            "metadata": metadata or {},
+            "metadata": _redact_sensitive_fields(raw_metadata),
             "created_at": now,
             "updated_at": now,
             "history": [{"step": "submitted", "status": "submitted", "at": now}],
         }
         _task_store[task_id] = task_record
 
-        # Execute through the LangGraph graph.
+        # Execute through the LangGraph graph with the full unredacted input.
         initial_state: AgentState = {
             "task_id": task_id,
             "agent_id": agent_id,
-            "input": input or {},
+            "input": raw_input,
             "output": None,
             "status": "submitted",
             "error": None,
-            "metadata": metadata or {},
+            "metadata": raw_metadata,
             "history": [],
             "current_step": "submitted",
             "permission_checked": False,
@@ -92,7 +118,9 @@ class CentralOrchestrator:
             task_record["status"] = result_state.get("status", "completed")
             task_record["output"] = result_state.get("output")
             task_record["error"] = result_state.get("error")
-            task_record["history"] = result_state.get("history", task_record["history"])
+            task_record["history"] = _redact_sensitive_fields(
+                result_state.get("history", task_record["history"])
+            )
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception("Task execution failed for %s", task_id)
             task_record["status"] = "failed"
