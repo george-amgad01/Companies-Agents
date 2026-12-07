@@ -62,7 +62,10 @@ Only via orchestrator-approved workflows; never call another agent directly. Mes
 
 ## Section C — Project-Owner Specification
 
-**Status: Not yet supplied (TBD — Project Owner Input Required).**
+**Status: supplied 2026-12-06** ("Implement the Email Agent in the Existing Companies-Agents Project").
+Implemented responsibilities: email summarisation (subject, sender, summary, key points, deadlines, required action, reply needed) and priority classification/ranking (CRITICAL/HIGH/MEDIUM/LOW with explanation, confidence and deadline-aware ordering).
+
+The original placeholder text is kept below for traceability.
 
 When supplied, map the specification to:
 - Agent architecture (type from owner framework) and control style.

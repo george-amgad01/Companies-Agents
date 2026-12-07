@@ -12,7 +12,7 @@ dependencies = [
     "pydantic==2.10.2",
     "python-dotenv==1.0.1",
     "requests==2.32.3",
-    "langchain==1.5.2",
+    "langchain==1.4.10",
     "langgraph==1.2.25",
     "psycopg2-binary==2.9.9",
     "sqlalchemy==2.0.29",

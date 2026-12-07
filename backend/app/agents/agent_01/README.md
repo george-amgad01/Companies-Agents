@@ -1,80 +1,63 @@
-# Agent 01 — Reserved Agent Slot
+# Agent 01 — Email Agent
 
 ## Agent Identity
 - **Agent ID:** `agent_01`
-- **Name:** Agent 01
+- **Name:** Email
 - **Slot:** 1 of 6
 - **Registration status:** registered
-- **Implementation status:** pending_configuration
-- **Available:** No
-
-## Original Concept
-**TBD — Project Owner Input Required.** The authoritative idea for Agent 01 is supplied in master prompt §19 (currently placeholder). No business responsibility has been assigned.
+- **Implementation status:** ready
+- **Available:** yes
 
 ## Business Purpose
-To be defined by the project owner. Until then Agent 01 is a registered, importable placeholder that returns `pending_configuration`.
-
-## Problems It Addresses
-TBD — Project Owner Input Required.
+Summarise incoming email and rank it by priority so the messages that need attention are found first, with the evidence behind every decision.
 
 ## Responsibilities
-TBD — Project Owner Input Required.
+- Summary: subject, sender, main topic, short summary, main points, important dates.
+- Required action and whether a reply is needed.
+- Priority: CRITICAL / HIGH / MEDIUM / LOW, with a score, an explanation and a confidence value.
+- Ranking: priority first, then nearest deadline, then recency.
+- Persistence and reprocessing of every analysis.
 
 ## Non-Responsibilities
-- Must not invent business rules, policies, approval limits, or entitlements.
-- Must not call model providers directly (Kilo Gateway only).
-- Must not create a competing orchestrator or second registry.
-- Must not fabricate successful business results.
+- Sending, deleting, archiving or modifying real email.
+- Inventing facts that are not in the email.
+- Direct model-provider calls (Kilo Gateway only) or a competing orchestrator.
 
-## Expected Inputs
-TBD. Currently accepts a generic JSON object (`dict`) and returns `pending_configuration`.
-
-## Expected Outputs
-Current placeholder output:
+## Expected Input
 ```json
-{"agent_id":"agent_01","result":"pending_configuration",
- "message":"Agent 01 is registered but has no specialized implementation yet. Awaiting project owner specification.",
- "implemented": false}
+{"sender": "manager@company.com", "subject": "Contract signature needed",
+ "body": "Please sign the contract by tomorrow 4 PM.", "message_id": "<optional>"}
+```
+Actions accepted by `execute()`: `status`, `stats`, `list_ranked`, `get_email`, `import_emails`, `process_email`, `reprocess_email`, `process_pending`, `analyze_email`, `load_samples`.
+
+## Expected Output
+```json
+{"agent_id": "agent_01", "result": "success", "action": "process_email",
+ "implemented": true,
+ "data": {"email": {"email_id": "eml_…", "priority": "HIGH", "priority_explanation": "…",
+                    "summary": "…", "deadlines": [ … ], "required_action": "…", "rank": 2}}}
 ```
 
-## Main Scenarios
-TBD — Project Owner Input Required.
-
-## Expected Workflows
-1. Task submitted to orchestrator with `agent_id:"agent_01"`.
-2. Orchestrator validates and routes to the `agent_agent_01` LangGraph node.
-3. `Agent01.execute(input)` is invoked (currently returns placeholder).
-4. Result stored in task state; frontend polls `/api/tasks/{task_id}`.
-
-## Tools and Integrations
-None defined. Declare in `backend/app/agents/agent_01/tools.py` once specified.
+## Modules
+| File | Role |
+|---|---|
+| `agent.py` | `BaseAgent` contract, action dispatch, error reporting |
+| `service.py` | import → analyse → persist → rank workflow |
+| `llm.py` | Kilo Gateway call, JSON extraction, Pydantic validation, one repair retry |
+| `prompts.py` | System/user prompts (English + Arabic instruction) |
+| `analyzer.py` | Deterministic engine used when the model is unavailable |
+| `priority.py` | Weighted priority scoring and explanation |
+| `deadlines.py` | Date, relative and Arabic deadline extraction |
+| `text.py` | Sentence splitting, boilerplate removal, extractive summary |
+| `schemas.py` | Pydantic models (input, analysis, LLM contract, priority) |
+| `samples.py` | Eight realistic sample emails |
+| `tools.py` | Declared tools and the permission each needs |
 
 ## Dependencies
-- `backend/app/agents/base/base_agent.py` (BaseAgent)
-- `backend/app/orchestration/agent_registry.py` (slot registry)
-- `backend/app/orchestration/orchestrator.py` (dispatch)
-- `backend/app/integrations/kilo_gateway/__init__.py` (LLM, when needed)
+`backend/app/models/email.py`, `backend/app/repositories/email_repository.py`, `backend/app/api/routes/email_agent.py`, `backend/app/integrations/kilo_gateway/`, `backend/app/orchestration/*`.
 
-## Orchestrator Integration
-Subclass `BaseAgent` with `agent_id="agent_01"`; auto-registered via `__init_subclass__`; discovered via `BaseAgent.get_registered("agent_01")`. Keep the `AgentRegistry` slot synchronized.
-
-## Relationship with Other Agents
-None assigned. Cross-agent behavior only via orchestrator-approved workflows.
-
-## Development Phases
-1. Foundation (complete): folder, code placeholders, docs, registered.
-2. Specification (pending): owner supplies Agent 01 type/responsibilities.
-3. Implementation (pending): implement `agent.py`/`schemas.py`/`tools.py`; set `implementation_status="ready"`.
-4. Testing (pending): unit + integration + acceptance.
-
-## Testing Plan
-Imports cleanly; `metadata()` valid; `execute({})` → `pending_configuration`, `implemented:false`; orchestrator routes to `agent_01`.
-
-## Current Status
-Placeholder — no specialized business logic.
+## Testing
+`cd backend && python -m pytest -q` — includes `tests/unit/test_email_*.py` and `tests/integration/test_email_agent_api.py`.
 
 ## Known Limitations
-No assigned responsibility; no tools; no Kilo usage; no persistence beyond in-memory task store.
-
-## Candidate Context (illustrative only — NOT an assignment)
-The brief's opportunity catalogue includes an "inbound message / email intelligence" family (e.g., manager email prioritization). This is shown **only** to help the owner decide; it is **not** assigned to Agent 01. Final mapping requires owner input.
+No email provider is connected (import only). The live Kilo Gateway path needs credentials; without them the deterministic engine runs and says so.

@@ -230,12 +230,27 @@ def _make_agent_node(agent_id: str):
                 agent = agent_cls()
                 result = agent.execute(state.get("input", {}))
                 state["output"] = result
-                state["status"] = "completed"
+                reported_error = isinstance(result, dict) and (
+                    result.get("error") is True or result.get("result") == "error"
+                )
+                pending = isinstance(result, dict) and (
+                    result.get("result") == "pending_configuration"
+                )
+                if reported_error:
+                    state["status"] = "failed"
+                elif pending:
+                    # Registered but not implemented yet: let the result router
+                    # send this to the placeholder node, as before.
+                    state["status"] = "pending_configuration"
+                else:
+                    state["status"] = "completed"
+                if reported_error:
+                    state["error"] = result.get("message") or "Agent reported an error"
                 state["current_step"] = f"agent_{agent_id}"
                 state["history"] = state.get("history", []) + [
                     {
                         "step": f"agent_{agent_id}",
-                        "status": "completed",
+                        "status": state["status"],
                         "agent_id": agent_id,
                     }
                 ]

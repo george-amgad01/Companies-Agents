@@ -55,7 +55,8 @@ def test_get_agent_detail():
     data = resp.get_json()
     assert data["success"] is True
     assert data["agent"]["agent_id"] == "agent_01"
-    assert data["agent"]["implementation_status"] == "pending_configuration"
+    # agent_01 (Email) is implemented; the other five slots are still pending.
+    assert data["agent"]["implementation_status"] == "ready"
 
 
 def test_get_agent_not_found():
