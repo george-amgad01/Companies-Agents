@@ -25,40 +25,25 @@ def create_app() -> Flask:
     app.config["SECRET_KEY"] = settings.secret_key
     app.config["ENV"] = settings.flask_env
     app.config["DEBUG"] = settings.flask_debug
-    app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024  # 32 MB for base64 CV batches
 
     # Import blueprints here (after package init) to avoid circular imports.
     from app.api.routes import health as health_routes
     from app.api.routes import agents as agents_routes
     from app.api.routes import tasks as tasks_routes
     from app.api.routes import orchestrator as orchestrator_routes
-    from app.api.routes import email_agent as email_agent_routes
 
     app.register_blueprint(health_routes.health_bp)
     app.register_blueprint(agents_routes.agents_bp)
     app.register_blueprint(tasks_routes.tasks_bp)
     app.register_blueprint(orchestrator_routes.orchestrator_bp)
-    app.register_blueprint(email_agent_routes.email_agent_bp)
 
     # Initialize the central orchestrator and agent registry once at startup.
     with app.app_context():
-        from app.agents import load_agent_implementations
         from app.orchestration.orchestrator import get_orchestrator
         from app.orchestration.agent_registry import get_agent_registry
-        from app.repositories.email_repository import get_email_repository
 
-        # Importing agent modules is what registers them with BaseAgent.
-        load_agent_implementations()
         get_orchestrator()
         get_agent_registry()
-
-        # Create the Email Agent's tables when they are missing. A database
-        # outage must not stop the platform from starting.
-        try:
-            get_email_repository().init_schema()
-        except Exception as exc:
-            logger.warning("Email Agent schema bootstrap skipped: %s", exc)
-
         logger.info("Flask application created; orchestrator and registry initialized")
 
     @app.get("/")
@@ -100,16 +85,6 @@ def create_app() -> Flask:
                 "message": "An internal server error occurred.",
             }
         ), 500
-
-    @app.errorhandler(413)
-    def payload_too_large(error):
-        return jsonify(
-            {
-                "success": False,
-                "error": "payload_too_large",
-                "message": "Request body exceeds the 32 MB maximum size limit.",
-            }
-        ), 413
 
     @app.errorhandler(CompanyAgentError)
     def handle_company_agent_error(error):

@@ -10,6 +10,7 @@ import { buildNav, setActiveNav } from "./components/nav.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderAgentPage } from "./views/agent-page.js";
 import { renderOrchestrator } from "./views/orchestrator.js";
+import { renderEmployeeTask } from "./views/employee-task.js";
 
 let catalog = [];
 
@@ -38,25 +39,53 @@ async function loadHealth() {
 }
 
 async function route() {
-  const path = currentPath();
-  const outlet = document.getElementById("app-outlet");
-  if (!outlet) return;
-  setActiveNav(path);
-  outlet.innerHTML = '<div class="loading"></div>';
 
-  if (path === "/" || path === "") {
-    await renderDashboard(outlet, catalog);
-  } else if (path === "/orchestrator") {
-    await renderOrchestrator(outlet, catalog);
-  } else {
-    const m = path.match(/^\/agents\/([^/]+)$/);
-    if (m) {
-      await renderAgentPage(outlet, catalog, decodeURIComponent(m[1]));
+    const path = currentPath();
+
+    const outlet = document.getElementById("app-outlet");
+
+    if (!outlet) return;
+
+    setActiveNav(path);
+
+    outlet.innerHTML = '<div class="loading"></div>';
+
+    const taskMatch = path.match(/^\/tasks\/([^/]+)$/);
+
+    if (taskMatch) {
+
+        await renderEmployeeTask(
+            outlet,
+            decodeURIComponent(taskMatch[1])
+        );
+
+    } else if (path === "/" || path === "") {
+
+        await renderDashboard(outlet, catalog);
+
+    } else if (path === "/orchestrator") {
+
+        await renderOrchestrator(outlet, catalog);
+
     } else {
-      location.hash = "#/";
+
+        const m = path.match(/^\/agents\/([^/]+)$/);
+
+        if (m) {
+
+            await renderAgentPage(
+                outlet,
+                catalog,
+                decodeURIComponent(m[1])
+            );
+
+        } else {
+
+            location.hash = "#/";
+        }
     }
-  }
-  window.scrollTo(0, 0);
+
+    window.scrollTo(0, 0);
 }
 
 async function boot() {

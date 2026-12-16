@@ -70,7 +70,7 @@ Internal IDs are stable; directory names are organizational; display names are u
 
 | Internal ID | Directory | Display Name | Frontend Route | Type | Status |
 |---|---|---|---|---|---|
-| `agent_01` | `email` | Email | `/agents/email` | TBD | ready (implemented, tested) |
+| `agent_01` | `email` | Email | `/agents/email` | TBD | pending_configuration |
 | `agent_02` | `vacation_requests` | Vacation Requests | `/agents/vacation_requests` | TBD | pending_configuration |
 | `agent_03` | `customer_complaints` | Customer Complaints | `/agents/customer_complaints` | TBD | pending_configuration |
 | `agent_04` | `cv_role` | CV & Role | `/agents/cv_role` | TBD | pending_configuration |
@@ -161,26 +161,8 @@ Agents receive `state["input"]`, return a structured dict, and never call one an
 
 See `docs/API_CONTRACTS.md`.
 
-### Email Agent API (agent_01)
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/api/agents/email/status` | Agent, database and LLM readiness |
-| GET | `/api/agents/email/stats` | Totals and per-priority counts |
-| GET | `/api/agents/email/emails` | Stored emails (`priority`, `status`, `q`, `limit`, `ranked`) |
-| POST | `/api/agents/email/emails` | Import one email / a list / `{"emails": [...]}` |
-| GET | `/api/agents/email/emails/{email_id}` | Full processing details |
-| GET | `/api/agents/email/emails/{email_id}/summary` | Summary view |
-| GET | `/api/agents/email/emails/{email_id}/priority` | Priority, explanation, confidence |
-| POST | `/api/agents/email/emails/{email_id}/process` | Process or reprocess (`{"force": true}`) |
-| POST | `/api/agents/email/process` | Process named emails or every pending one |
-| GET | `/api/agents/email/ranked` | Emails ordered by priority, then deadline |
-| POST | `/api/agents/email/analyze` | Summarise + classify without storing |
-| POST | `/api/agents/email/samples` | Import the realistic sample set |
-
-The same work is reachable through the orchestrator: `POST /api/tasks` with `{"agent_id": "agent_01", "input": {"action": "stats"}}`.
-
 ## 19. Database and Storage
-PostgreSQL + pgvector (primary), Redis (cache/state). The platform **task store is in-memory** (persistence/migrations still pending). The **Email Agent owns real SQLAlchemy tables** (`email_agent_emails`) created at startup; it uses `DATABASE_URL` when PostgreSQL is reachable and falls back to a local SQLite file (`backend/data/email_agent.db`) so the agent runs without Docker. The active dialect is always reported by `/api/agents/email/status`.
+PostgreSQL + pgvector (primary), Redis (cache/state). **Foundation uses an in-memory task store** — persistence/migrations are not implemented.
 
 ## 20. Kilo Gateway
 `app/integrations/kilo_gateway/__init__.py` (`KiloGatewayClient`) is the exclusive LLM layer. Missing credentials → `not_configured`; no fake LLM; no direct provider calls.
@@ -244,7 +226,7 @@ See `docs/TEAM_DEVELOPMENT_GUIDE.md` for ownership boundaries, Git workflow, sha
 ## 31. Testing Commands
 ```powershell
 cd D:\Agent\backend
-.\.venv\Scripts\python.exe -m pytest -q      # 76 passed (verified)
+.\.venv\Scripts\python.exe -m pytest -q      # 20 passed (verified)
 cd D:\Agent\frontend
 npm run build                                 # succeeds (verified)
 ```
@@ -259,7 +241,7 @@ Tenant isolation, least privilege, no secrets in logs/prompts, untrusted externa
 Verified: Flask app, config, API, LangGraph orchestrator, six-slot registry from catalog, BaseAgent, Kilo client, full frontend (dashboard + 6 agent pages + orchestrator), 20 tests, frontend build, E2E smoke. See `docs/IMPLEMENTATION_STATUS.md`.
 
 ## 35. Known Limitations
-Five of six agents still await their owner specification; in-memory task store (not multi-worker safe); no auth; RAG/memory placeholders; external integrations documented only; Kilo credentials absent (the Email Agent then uses its deterministic engine and labels the record accordingly); no email provider connected (import only, nothing is sent or deleted); LangChain unused; `check_permissions` no-op.
+Specialized agent logic not implemented; in-memory task store (not multi-worker safe); no auth; RAG/memory placeholders; external integrations documented only; Kilo credentials absent; LangChain unused; `check_permissions` no-op.
 
 ## 36. Pending Integrations and Dependencies
 Owner six-agent specifications + agent-type framework; Kilo Gateway credentials; PostgreSQL/Redis; HRIS/ERP/CRM/email connectors; customer policies/approval rules.

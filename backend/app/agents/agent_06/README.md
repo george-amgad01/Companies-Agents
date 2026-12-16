@@ -1,67 +1,139 @@
-# Agent 06 — Reserved Agent Slot
+Agent 06 — Meeting Intelligence Agent
 
-## Agent Identity
-- **Agent ID:** `agent_06`
-- **Name:** Agent 06
-- **Slot:** 6 of 6
-- **Registration status:** registered
-- **Implementation status:** pending_configuration
-- **Available:** No
+Agent Identity
 
-## Original Concept
-**TBD — Project Owner Input Required.** Authoritative idea in master prompt §19 (placeholder). No business responsibility assigned.
+- Agent ID: "agent_06"
+- Name: Meeting Intelligence Agent
+- Slot: 6 of 6
+- Registration status: registered
+- Implementation status: "pending_configuration"
 
-## Business Purpose
-To be defined by the project owner. Currently a registered placeholder returning `pending_configuration`.
+Business Purpose
 
-## Problems It Addresses
-TBD — Project Owner Input Required.
+Agent 06 converts meeting transcripts into actionable employee tasks.
 
-## Responsibilities
-TBD — Project Owner Input Required.
+It is one integrated agent with two connected functional stages:
 
-## Non-Responsibilities
-No invented rules/policies/limits; no direct provider LLM calls; no competing orchestrator/registry; no fabricated success.
+1. Meeting Analysis: Analyzes meeting transcripts and extracts summaries, decisions, and action items.
+2. Employee Communication & Tracking: Creates individual tasks, notifies assigned employees, and tracks task progress.
 
-## Expected Inputs
-TBD. Currently a generic JSON object.
+Problems It Addresses
 
-## Expected Outputs
-```json
-{"agent_id":"agent_06","result":"pending_configuration",
- "message":"Agent 06 is registered but has no specialized implementation yet. Awaiting project owner specification.",
- "implemented": false}
-```
+- Meeting decisions and responsibilities may be difficult to track.
+- Action items may not be assigned clearly.
+- Employees may miss task notifications.
+- Administrators may lack visibility into task progress.
 
-## Main Scenarios
-TBD — Project Owner Input Required.
+Responsibilities
 
-## Expected Workflows
-Submit `agent_06` → validate → route to `agent_agent_06` → `Agent06.execute` (placeholder) → result → poll.
+- Analyze meeting transcripts.
+- Generate meeting summaries.
+- Extract decisions with supporting evidence.
+- Extract action items, employee names, deadlines, and confidence levels.
+- Create a separate task for each action item.
+- Associate tasks with employees and their email addresses.
+- Send task notification emails when configured.
+- Track task status and employee comments.
+- Provide task statistics for administrators.
 
-## Tools and Integrations
-None defined. Declare in `agent_06/tools.py` once specified.
+Non-Responsibilities
 
-## Dependencies
-`base/base_agent.py`, `orchestration/agent_registry.py`, `orchestration/orchestrator.py`, `integrations/kilo_gateway/__init__.py`.
+- Replacing the central orchestrator.
+- Managing unrelated company operations.
+- Inventing decisions or task assignments not supported by the transcript.
+- Sending emails without valid configuration.
+- Bypassing platform authentication and authorization requirements.
 
-## Orchestrator Integration
-Subclass `BaseAgent` (`agent_id="agent_06"`); auto-registered; keep slot synced.
+Expected Inputs
 
-## Relationship with Other Agents
-None assigned.
+- Meeting transcript.
+- Optional mapping of employee names to email addresses.
 
-## Development Phases
-Foundation (complete) → Specification (pending) → Implementation (pending) → Testing (pending).
+Expected Outputs
 
-## Testing Plan
-Imports; metadata; placeholder execute; routing.
+- Meeting summary.
+- Extracted decisions.
+- Extracted action items.
+- Created employee tasks.
+- Notification results.
+- Task tracking information.
 
-## Current Status
-Placeholder.
+Main Scenarios
 
-## Known Limitations
-No responsibility; no tools; no Kilo usage; in-memory only.
+1. A meeting transcript is submitted.
+2. The agent analyzes the transcript.
+3. Decisions and action items are extracted.
+4. Each action item becomes an independent task.
+5. The assigned employee receives an email notification when configured.
+6. The employee updates the task status and may add comments.
+7. Administrators review task statistics.
 
-## Candidate Context (illustrative only — NOT an assignment)
-Brief opportunity family "knowledge / documents / reporting / IT support" is shown only to help the owner decide; it is **not** assigned to Agent 06.
+Expected Workflows
+
+Submit meeting transcript → validate input → analyze through Kilo Gateway → extract structured results → create employee tasks through the orchestrator → send notifications → track task progress.
+
+Tools and Integrations
+
+- Kilo Gateway: Meeting transcript analysis.
+- Email helper: Employee task notifications through SMTP.
+- Orchestrator: Task creation and tracking.
+- Task API: Task retrieval, status updates, employee task listing, and statistics.
+
+Dependencies
+
+- "base/base_agent.py"
+- "orchestration/agent_registry.py"
+- "orchestration/orchestrator.py"
+- "integrations/kilo_gateway/"
+- "api/routes/tasks.py"
+- SMTP configuration.
+- Database integration for persistent task storage.
+
+Orchestrator Integration
+
+Agent 06 is registered as a "BaseAgent" subclass with "agent_id="agent_06"".
+
+The orchestrator handles downstream task creation and tracking using the meeting analysis output.
+
+Relationship with Other Agents
+
+Agent 06 operates as an independent meeting intelligence workflow within the central platform.
+
+Development Phases
+
+- Agent registration and metadata: implemented.
+- Input and output schemas: implemented.
+- Meeting analysis structure: implemented.
+- Employee task creation and tracking logic: implemented.
+- Email notification helper: implemented.
+- Unit tests: implemented.
+- External configuration and end-to-end verification: pending.
+- Persistent storage, frontend integration, and authorization: pending.
+
+Testing Plan
+
+- Input validation.
+- Meeting analysis success and failure.
+- Structured output validation.
+- Action item extraction.
+- Independent task creation.
+- Email notification handling.
+- Task status updates and comments.
+- Employee task listing.
+- Administrative statistics.
+- API integration.
+
+Current Status
+
+"pending_configuration"
+
+The initial implementation and task tracking logic are present. The agent is not yet considered production-ready.
+
+Known Limitations
+
+- Kilo Gateway credentials and configuration must be verified.
+- SMTP email delivery has not been fully verified.
+- Task storage currently uses in-memory data.
+- Employee task frontend integration remains pending.
+- Authentication and authorization must be completed.
+- Full end-to-end acceptance testing remains pending.

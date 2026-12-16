@@ -1,14 +1,13 @@
 """Orchestration tests for LangGraph graph and agent routing."""
 
 from __future__ import annotations
+from app.orchestration.agent_registry import get_agent_registry
+from app.orchestration.graph_builder import build_graph
 
 import sys
 import os
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-
-from app.orchestration.graph_builder import build_graph
-from app.orchestration.agent_registry import get_agent_registry
 
 
 def test_graph_builds():
@@ -30,11 +29,13 @@ def test_all_agents_are_registered():
         assert registry.is_registered(f"agent_{i:02d}") is True
 
 
-def test_graph_routes_unimplemented_agents_to_the_placeholder():
+def test_graph_routes_to_each_agent_placeholder():
     graph = build_graph()
-    # agent_01 (Email) has a real implementation; the other five slots do not.
-    for i in range(2, 7):
+
+    # Agent 06 is implemented, so only test placeholder agents 01-05.
+    for i in range(1, 6):
         agent_id = f"agent_{i:02d}"
+
         result = graph.invoke(
             {
                 "task_id": f"test_{agent_id}",
@@ -48,16 +49,10 @@ def test_graph_routes_unimplemented_agents_to_the_placeholder():
                 "registration_checked": False,
             }
         )
-        if agent_id == "agent_04":
-            assert result["status"] != "pending_configuration"
-            assert result["output"]["result"] != "pending_configuration"
-        elif agent_id == "agent_03":
-            assert result["status"] != "pending_configuration"
-            assert result["output"]["result"] != "pending_configuration"
-        else:
-            assert result["status"] == "pending_configuration"
-            assert result["output"]["result"] == "pending_configuration"
-            assert result["output"]["implemented"] is False
+
+        assert result["status"] == "pending_configuration"
+        assert result["output"]["result"] == "pending_configuration"
+        assert result["output"]["implemented"] is False
 
 
 def test_graph_rejects_unknown_agent():
@@ -76,23 +71,3 @@ def test_graph_rejects_unknown_agent():
         }
     )
     assert result["status"] == "failed"
-
-
-def test_graph_executes_the_email_agent():
-    graph = build_graph()
-    result = graph.invoke(
-        {
-            "task_id": "test_agent_01",
-            "agent_id": "agent_01",
-            "input": {"action": "status"},
-            "status": "submitted",
-            "error": None,
-            "history": [],
-            "current_step": "submitted",
-            "permission_checked": False,
-            "registration_checked": False,
-        }
-    )
-    assert result["status"] == "completed"
-    assert result["output"]["result"] == "success"
-    assert result["output"]["data"]["agent_id"] == "agent_01"

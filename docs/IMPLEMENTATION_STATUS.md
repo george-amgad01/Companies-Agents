@@ -1,6 +1,6 @@
 # Company Agent Platform — Implementation Status
 
-**Last verified:** 2026-12-06 (commands run, results observed).
+**Last verified:** 2026-12-04 (commands run, results observed).
 
 ## 1. Implemented and Verified (run in this review)
 - Flask app factory, config, core, REST API (health, agents, orchestrator, tasks).
@@ -10,24 +10,15 @@
 - Kilo Gateway client (`not_configured` without creds).
 - **Full frontend:** hash router, sidebar nav, dashboard (health + agent cards + recent tasks), **six dedicated agent pages** (`/agents/<directory>`), **central orchestrator page** (registry table + submit + result + history), reusable components, responsive layout, loading/empty/error/success states.
 - Env config, `.env.example`, `.gitignore`, `docker-compose.yml`, `nginx.conf`, scripts.
-- **Tests: 76 passed** (20 original + 56 Email Agent unit/integration).
+- **Tests: 20 passed in 0.57s** (16 original + 4 catalog/registry).
 - **Frontend build:** succeeds (13 modules).
 - E2E smoke: submit `agent_04` → 202 `pending_configuration`; agents count 6.
 - Docs: root `README.md`, `RUN_AND_ENV.md`, `docs/TEAM_DEVELOPMENT_GUIDE.md`, per-agent `agents/<dir>/{README,AGENT_INFORMATION_AND_RESTRICTIONS}.md`.
 
-## 1b. Email Agent (`agent_01`) — implemented and verified 2026-12-06
-- Business logic: summarisation (subject, sender, topic, key points, deadlines, required action, reply needed), CRITICAL/HIGH/MEDIUM/LOW classification with explanation + confidence, deadline-aware ranking, English + Arabic.
-- Kilo Gateway path with a strict JSON contract, Pydantic validation and one repair retry; deterministic engine as a labelled fallback (no fabricated summaries).
-- Persistence: SQLAlchemy table `email_agent_emails` with duplicate prevention by stable key; PostgreSQL when reachable, SQLite fallback otherwise (reported by the API).
-- API: `/api/agents/email/{status,stats,emails,ranked,process,analyze,samples}` plus per-email summary/priority/process endpoints.
-- Dashboard: the existing `/agents/email` page now renders live stats, priority filters, the ranked list and a full analysis panel.
-- Verified: `python -m pytest -q` -> 76 passed; live Flask run with the sample set -> 8 emails processed (2 CRITICAL, 1 HIGH, 2 MEDIUM, 3 LOW); frontend build succeeds; screenshots captured in the delivery folder.
-
 ## 2. Implemented but Not Externally Verified
 - Docker Compose multi-service startup (written; not run here).
 - Gunicorn production command (documented).
-- PostgreSQL / Redis live connections (configured; not connected; no migrations). The Email Agent was exercised against SQLite only.
-- Live Kilo Gateway call (no credentials here): the LLM path is covered by stubbed-gateway tests only.
+- PostgreSQL / Redis live connections (configured; not connected; no migrations).
 
 ## 3. Prepared but Not Implemented
 - Specialized agent business logic (all six) — pending owner specs.

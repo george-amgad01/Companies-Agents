@@ -1,20 +1,64 @@
-"""Agent 06 input/output schema placeholders."""
+"""Pydantic schemas for Meeting Intelligence Agent."""
 
-from __future__ import annotations
+from typing import Optional, Literal
 
-from typing import Any, Dict
 from pydantic import BaseModel, Field
 
 
-class Agent06Input(BaseModel):
-    """Placeholder input schema. Replace with owner-supplied fields."""
-    payload: Dict[str, Any] = Field(default_factory=dict)
+class MeetingInput(BaseModel):
+    """Input received by the Meeting Agent."""
+
+    transcript: str = Field(
+        ...,
+        min_length=1,
+        description="The original meeting transcript."
+    )
+
+    employee_emails: Optional[dict[str, str]] = Field(
+        default=None,
+        description="Mapping of employee names to email addresses."
+    )
 
 
-class Agent06Output(BaseModel):
-    """Placeholder output schema. Replace with owner-supplied fields."""
-    agent_id: str
-    result: str
-    message: str
-    implemented: bool = False
+class Decision(BaseModel):
+    """A decision explicitly stated during the meeting."""
 
+    description: str = Field(..., min_length=1)
+
+    evidence: str = Field(
+        ...,
+        min_length=1,
+        description="Original transcript sentence supporting the decision."
+    )
+
+
+class ActionItem(BaseModel):
+    """A task extracted from the meeting."""
+
+    title: str = Field(..., min_length=1)
+
+    employee_name: Optional[str] = Field(
+        default=None,
+        description="Assigned employee name, or null if unclear."
+    )
+
+    deadline: Optional[str] = Field(
+        default=None,
+        description="Deadline as stated in the transcript."
+    )
+
+    confidence: Literal["high", "medium", "low"]
+
+    evidence: str = Field(
+        ...,
+        min_length=1,
+        description="Original transcript evidence supporting this task."
+    )
+
+
+class MeetingAnalysisOutput(BaseModel):
+    """Structured output produced by Meeting Analysis."""
+
+    summary: str
+    decisions: list[Decision]
+    action_items: list[ActionItem]

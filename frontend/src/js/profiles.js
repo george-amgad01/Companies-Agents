@@ -8,31 +8,20 @@
 export const AGENT_PROFILES = {
   email: {
     purpose:
-      "Reads incoming email, summarises it, classifies its priority and ranks the inbox so the most consequential messages surface first.",
-    responsibilities: [
-      "Summarise subject, sender, main topic, key points and important dates",
-      "Extract deadlines, requested actions and whether a reply is needed",
-      "Classify every email as CRITICAL, HIGH, MEDIUM or LOW with an explanation",
-      "Rank the inbox by priority, then nearest deadline, then recency",
-      "Store each analysis so it can be reviewed and reprocessed",
-    ],
-    useCases: [
-      "Spot an urgent outage or a same-day deadline before it is missed",
-      "Separate real requests from newsletters and announcements",
-      "Track deadlines and required actions across the inbox",
-      "Review why an email was ranked the way it was",
-    ],
+      "Email specialist. Purpose pending project owner specification (candidate family: inbound message / email intelligence — NOT confirmed).",
+    responsibilities: ["TBD — Project Owner Input Required"],
+    useCases: ["TBD — Project Owner Input Required"],
     outOfScope: [
-      "Sending, deleting, archiving or modifying real email",
-      "Inventing deadlines, actions or senders that are not in the email",
-      "Direct model-provider calls (Kilo Gateway only)",
+      "Inventing policies or rules",
+      "Direct model-provider calls",
       "Bypassing the central orchestrator",
+      "Fabricating successful results",
     ],
     workflow: [
-      "Emails are imported through the Email Agent API (or POST /api/tasks with agent_id agent_01).",
-      "Kilo Gateway analyses each email; when it is not configured the deterministic engine runs and the record says which engine was used.",
-      "The summary, deadlines, required action, priority, explanation and confidence are validated and stored.",
-      "All processed emails are ranked and shown on this page with priority filters and full detail.",
+      "Task submitted via the central orchestrator with agent_id agent_01.",
+      "Orchestrator validates the request and routes to the Email agent node.",
+      "Agent executes (currently returns pending_configuration).",
+      "Structured result is stored and shown on this page.",
     ],
   },
   vacation_requests: {

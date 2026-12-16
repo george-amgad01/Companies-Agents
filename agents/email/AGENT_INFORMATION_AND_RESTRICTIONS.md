@@ -9,10 +9,9 @@
 - Frontend route: `/agents/email`
 - Display name: Email
 - Agent type: **TBD — pending owner agent-type framework**
-- **Implementation status: `ready`** (specification supplied 2026-12-06)
-- Main responsibilities: summarise incoming email (subject, sender, topic, key points, dates, required action, reply needed); classify priority as CRITICAL/HIGH/MEDIUM/LOW with an explanation and confidence; rank the inbox by priority, then nearest deadline, then recency; persist every analysis.
-- Scope boundaries: import and analysis only — the agent never sends, deletes, archives or modifies real email.
-- Prohibited: inventing deadlines, actions or senders; direct provider calls; competing orchestration; fabricated results or a fabricated LLM status.
+- Main responsibilities: TBD
+- Scope boundaries: only the responsibilities the owner assigns.
+- Prohibited: inventing policies, direct provider calls, competing orchestration, fabricated results.
 
 ## B. Mandatory Technology Stack Rules
 **Backend:** Python 3.11+, Flask, REST, Pydantic, Pytest.
@@ -45,13 +44,7 @@ Do not: create a separate orchestrator; bypass the central orchestrator; change 
 1. Read `agents/email/README.md`. 2. Read this rulebook. 3. Review shared architecture (`docs/ARCHITECTURE.md`). 4. Understand `BaseAgent` + orchestrator. 5. Configure env (`RUN_AND_ENV.md`). 6. Implement inside `backend/app/agents/agent_01/`. 7. Add tests. 8. Test independently. 9. Test through orchestrator. 10. Update docs/status. 11. Submit via approved Git workflow (`docs/TEAM_DEVELOPMENT_GUIDE.md`).
 
 ## F. Agent-Type Classification
-**Assigned type: TBD — pending owner framework.** Do not invent.
-
-## G. Implementation Notes (added 2026-12-06)
-- Code: `backend/app/agents/agent_01/` (contract in `agent.py`, workflow in `service.py`, Kilo path in `llm.py`, deterministic engine in `analyzer.py`).
-- Storage: SQLAlchemy table `email_agent_emails` (prefix keeps it clear of other project tables); SQLite fallback when PostgreSQL is unreachable, reported truthfully by `/api/agents/email/status`.
-- Permissions declared: `email:read`, `email:analyze`, `email:store` (enforcement still a platform-level no-op).
-- When Kilo Gateway is unavailable the deterministic engine runs and the record is labelled `engine=heuristic` with the reason in `llm_status`. No summary is ever fabricated. When supplied, document type, justification, architectural implications, allowed tools, execution behavior, restrictions, and testing requirements here.
+**Assigned type: TBD — pending owner framework.** Do not invent. When supplied, document type, justification, architectural implications, allowed tools, execution behavior, restrictions, and testing requirements here.
 
 ## Candidate Context (illustrative only — NOT an assignment)
 Brief "inbound message / email intelligence" family referenced only to aid owner mapping.
