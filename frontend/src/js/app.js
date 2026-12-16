@@ -9,7 +9,13 @@ import { api } from "./api/api.js";
 import { buildNav, setActiveNav } from "./components/nav.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderAgentPage } from "./views/agent-page.js";
+import { renderCustomerComplaintsPage } from "../agents/customer_complaints/page.js";
 import { renderOrchestrator } from "./views/orchestrator.js";
+
+// Dedicated agent pages keyed by directory (other agents, e.g. cv_role, add entries here).
+const AGENT_PAGES = {
+  customer_complaints: renderCustomerComplaintsPage,
+};
 
 let catalog = [];
 
@@ -51,7 +57,9 @@ async function route() {
   } else {
     const m = path.match(/^\/agents\/([^/]+)$/);
     if (m) {
-      await renderAgentPage(outlet, catalog, decodeURIComponent(m[1]));
+      const directory = decodeURIComponent(m[1]);
+      const renderPage = AGENT_PAGES[directory] || renderAgentPage;
+      await renderPage(outlet, catalog, directory);
     } else {
       location.hash = "#/";
     }
