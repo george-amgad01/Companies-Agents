@@ -1,11 +1,11 @@
 /* Dedicated 3-step CV Screening interface for Agent 04 (cv_role).
    - Connects strictly to the real POST /api/tasks endpoint (agent_id: "agent_04").
-   - Zero innerHTML with dynamic/API data (DOM constructed via textContent).
+   - Zero innerHTML/insertAdjacentHTML (DOM constructed via document.createElement + textContent).
    - Never persists CV data or results; clears CV text/base64 from memory once sent.
    - Never logs CV content or results to console. */
 
 import "./cv-role.css";
-import { TRANSLATIONS, formatMessage } from "./cv-role-i18n.js";
+import { TRANSLATIONS, formatMessage, formatPlural } from "./cv-role-i18n.js";
 
 const AGENT_ID = "agent_04";
 const LANG_STORAGE_KEY = "cv_role_lang";
@@ -24,6 +24,40 @@ const DEFAULT_WEIGHTS = Object.freeze({
   experience_weight: 25,
   nice_to_have_skills_weight: 10,
   role_relevance_weight: 10,
+});
+
+/* Suggested job level presets (placeholders pending team approval). */
+const JOB_LEVEL_PRESETS = Object.freeze({
+  junior: {
+    labelKey: "jobLevelJunior",
+    min_years_experience: 0,
+    weights: {
+      required_skills_weight: 55,
+      experience_weight: 15,
+      nice_to_have_skills_weight: 15,
+      role_relevance_weight: 15,
+    },
+  },
+  professional: {
+    labelKey: "jobLevelProfessional",
+    min_years_experience: 3,
+    weights: {
+      required_skills_weight: 55,
+      experience_weight: 25,
+      nice_to_have_skills_weight: 10,
+      role_relevance_weight: 10,
+    },
+  },
+  senior: {
+    labelKey: "jobLevelSenior",
+    min_years_experience: 6,
+    weights: {
+      required_skills_weight: 45,
+      experience_weight: 35,
+      nice_to_have_skills_weight: 10,
+      role_relevance_weight: 10,
+    },
+  },
 });
 
 const TEXT_ENCODER = new TextEncoder();
@@ -61,6 +95,7 @@ function saveLang(lang) {
 /* Safe DOM helper: all string children become Text nodes (no innerHTML). */
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
+  let deferredValue;
   if (attrs) {
     for (const [key, val] of Object.entries(attrs)) {
       if (val === undefined || val === null || val === false) continue;
@@ -73,7 +108,7 @@ function el(tag, attrs = {}, ...children) {
       } else if (key === "disabled" || key === "selected" || key === "multiple") {
         node[key] = Boolean(val);
       } else if (key === "value") {
-        node.value = String(val);
+        deferredValue = String(val);
       } else {
         node.setAttribute(key, String(val));
       }
@@ -86,6 +121,9 @@ function el(tag, attrs = {}, ...children) {
     } else {
       node.appendChild(document.createTextNode(String(child)));
     }
+  }
+  if (deferredValue !== undefined) {
+    node.value = deferredValue;
   }
   return node;
 }
@@ -122,11 +160,29 @@ function readFileAsBase64(file) {
   });
 }
 
+function areWeightsEqual(a, b) {
+  return (
+    Math.abs(Number(a.required_skills_weight) - Number(b.required_skills_weight)) < 0.01 &&
+    Math.abs(Number(a.experience_weight) - Number(b.experience_weight)) < 0.01 &&
+    Math.abs(Number(a.nice_to_have_skills_weight) - Number(b.nice_to_have_skills_weight)) < 0.01 &&
+    Math.abs(Number(a.role_relevance_weight) - Number(b.role_relevance_weight)) < 0.01
+  );
+}
+
+function sanitizeTechnicalText(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  const noTrace = text.split(/Traceback\s*\(most recent call last\):/i)[0].trim();
+  return noTrace.length > 400 ? `${noTrace.slice(0, 400)}...` : noTrace;
+}
+
 function createFreshState(lang) {
   return {
     lang,
     step: 1,
     nextCandId: 1,
+    jobLevel: "",
+    jobLevelEdited: false,
     job: {
       title: "",
       description: "",
@@ -136,8 +192,13 @@ function createFreshState(lang) {
       min_score_threshold: "",
     },
     weights: { ...DEFAULT_WEIGHTS },
+    skillNotes: {
+      required_skills: null,
+      nice_to_have_skills: null,
+    },
     step1Errors: {},
     candidates: [],
+    readingFiles: false,
     step2Error: null,
     loading: false,
     apiError: null,
@@ -153,11 +214,22 @@ export async function renderCvRolePage(outlet) {
   ensureFontLink();
   let state = createFreshState(loadSavedLang());
   let activeAbortController = null;
+  let clearBtnEl = null;
+
+  function syncClearBtn() {
+    if (clearBtnEl) {
+      clearBtnEl.disabled = isStatePristine() && !state.loading && !state.readingFiles;
+    }
+  }
 
   function t(key, vars) {
     const dict = TRANSLATIONS[state.lang] || TRANSLATIONS.en;
     const raw = dict[key] ?? TRANSLATIONS.en[key] ?? key;
     return vars ? formatMessage(raw, vars) : raw;
+  }
+
+  function p(domain, count) {
+    return formatPlural(state.lang, domain, count);
   }
 
   function weightsTotal() {
@@ -166,6 +238,92 @@ export async function renderCvRolePage(outlet) {
       Number(state.weights.experience_weight || 0) +
       Number(state.weights.nice_to_have_skills_weight || 0) +
       Number(state.weights.role_relevance_weight || 0)
+    );
+  }
+
+  function isStatePristine() {
+    return (
+      state.step === 1 &&
+      !state.loading &&
+      !state.readingFiles &&
+      state.jobLevel === "" &&
+      !state.job.title.trim() &&
+      !state.job.description.trim() &&
+      state.job.required_skills.length === 0 &&
+      state.job.nice_to_have_skills.length === 0 &&
+      String(state.job.min_years_experience) === "0" &&
+      String(state.job.min_score_threshold) === "" &&
+      areWeightsEqual(state.weights, DEFAULT_WEIGHTS) &&
+      state.candidates.length === 0 &&
+      !state.output &&
+      !state.apiError
+    );
+  }
+
+  function friendlyErrorMessage(rawMessage, targetName) {
+    const raw = sanitizeTechnicalText(rawMessage);
+    const lower = raw.toLowerCase();
+    const displayName = targetName || (state.lang === "ar" ? "الملف" : "The file");
+
+    if (lower.includes("missing %pdf- header") || lower.includes("does not match .pdf")) {
+      return t("friendlyInvalidPdf", { name: displayName });
+    }
+    if (lower.includes("password-protected")) {
+      return t("friendlyLockedPdf", { name: displayName });
+    }
+    if (lower.includes("scanned") || lower.includes("image-only") || lower.includes("ocr is not enabled")) {
+      return t("friendlyScannedPdf", { name: displayName });
+    }
+    if (lower.includes("unable to read pdf") || lower.includes("unable to extract text from pdf")) {
+      return t("friendlyCorruptPdf", { name: displayName });
+    }
+    if (
+      lower.includes(".docx") ||
+      lower.includes("word/document.xml") ||
+      lower.includes("unable to read docx")
+    ) {
+      return t("friendlyInvalidDocx", { name: displayName });
+    }
+    if (
+      lower.includes("unable to decode txt") ||
+      lower.includes("appears to be binary")
+    ) {
+      return t("friendlyBadTxtEncoding", { name: displayName });
+    }
+    if (lower.includes("unsupported file extension")) {
+      return t("friendlyUnsupportedFile", { name: displayName });
+    }
+    if (
+      lower.includes("empty (0 bytes)") ||
+      lower.includes("no extractable text") ||
+      lower.includes("cv text is empty") ||
+      lower.includes("no readable text")
+    ) {
+      return t("friendlyEmptyFile", { name: displayName });
+    }
+    if (lower.includes("all submitted cvs failed")) {
+      return t("friendlyAllCvsFailed");
+    }
+    if (lower.includes("job_description")) {
+      return t("friendlyBadJobDesc");
+    }
+    if (lower.includes("sum to 100")) {
+      return t("friendlyBadWeights");
+    }
+    if (targetName) {
+      return t("friendlyGenericFileError", { name: displayName });
+    }
+    return t("errUnexpected");
+  }
+
+  function renderTechDetails(rawMessage) {
+    const sanitized = sanitizeTechnicalText(rawMessage);
+    if (!sanitized) return null;
+    return el(
+      "details",
+      { className: "cv-tech-details" },
+      el("summary", {}, t("techDetailsToggle")),
+      el("code", { className: "cv-tech-code" }, sanitized)
     );
   }
 
@@ -283,69 +441,82 @@ export async function renderCvRolePage(outlet) {
     const cleaned = String(rawSkill || "").trim();
     if (!cleaned) return false;
     const list = state.job[listKey];
-    if (list.some((s) => s.toLowerCase() === cleaned.toLowerCase())) return false;
+    if (list.some((s) => s.toLowerCase() === cleaned.toLowerCase())) {
+      state.skillNotes[listKey] = t("skillDuplicateNote", { skill: cleaned });
+      return false;
+    }
     list.push(cleaned);
+    state.skillNotes[listKey] = null;
     if (listKey === "required_skills") delete state.step1Errors.required_skills;
     return true;
   }
 
   async function handleIncomingFiles(fileList) {
-    state.step2Error = null;
+    if (state.readingFiles || state.loading) return;
     const files = Array.from(fileList || []);
     if (!files.length) return;
 
-    for (const file of files) {
-      if (state.candidates.length >= MAX_CANDIDATES) {
-        state.step2Error = t("errTooManyCandidates");
-        break;
-      }
-      const ext = getFileExtension(file.name);
-      if (!ALLOWED_EXTENSIONS.includes(ext)) {
-        state.step2Error = t("errUnsupportedExt", { name: file.name });
-        continue;
-      }
-      if (file.size === 0) {
-        state.step2Error = t("errFileEmpty", { name: file.name });
-        continue;
-      }
-      if (file.size > MAX_CV_BYTES) {
-        state.step2Error = t("errFileTooLarge", {
-          name: file.name,
-          size: formatBytes(file.size),
-        });
-        continue;
-      }
-      try {
-        const b64 = await readFileAsBase64(file);
-        const currentTotal = state.candidates.reduce((acc, c) => acc + candidateByteSize(c), 0);
-        if (currentTotal + file.size > MAX_TOTAL_BYTES) {
-          state.step2Error = t("errTotalTooLarge", {
-            size: formatBytes(currentTotal + file.size),
-          });
+    state.step2Error = null;
+    state.readingFiles = true;
+    render();
+
+    try {
+      for (const file of files) {
+        if (state.candidates.length >= MAX_CANDIDATES) {
+          state.step2Error = t("errTooManyCandidates");
           break;
         }
-        state.candidates.push({
-          id: state.nextCandId++,
-          label: "",
-          mode: "file",
-          filename: file.name,
-          fileBase64: b64,
-          fileBytes: file.size,
-          cvText: "",
-          error: null,
-          cleared: false,
-        });
-      } catch {
-        state.step2Error = t("errFileReadFailed", { name: file.name });
+        const ext = getFileExtension(file.name);
+        if (!ALLOWED_EXTENSIONS.includes(ext)) {
+          state.step2Error = t("errUnsupportedExt", { name: file.name });
+          continue;
+        }
+        if (file.size === 0) {
+          state.step2Error = t("errFileEmpty", { name: file.name });
+          continue;
+        }
+        if (file.size > MAX_CV_BYTES) {
+          state.step2Error = t("errFileTooLarge", {
+            name: file.name,
+            size: formatBytes(file.size),
+          });
+          continue;
+        }
+        try {
+          const b64 = await readFileAsBase64(file);
+          const currentTotal = state.candidates.reduce((acc, c) => acc + candidateByteSize(c), 0);
+          if (currentTotal + file.size > MAX_TOTAL_BYTES) {
+            state.step2Error = t("errTotalTooLarge", {
+              size: formatBytes(currentTotal + file.size),
+            });
+            break;
+          }
+          // Always append a brand-new candidate card; never modify existing cards.
+          state.candidates.push({
+            id: state.nextCandId++,
+            label: "",
+            mode: "file",
+            filename: file.name,
+            fileBase64: b64,
+            fileBytes: file.size,
+            cvText: "",
+            error: null,
+            cleared: false,
+          });
+        } catch {
+          state.step2Error = t("errFileReadFailed", { name: file.name });
+        }
       }
+    } finally {
+      state.readingFiles = false;
+      render();
     }
-    render();
   }
 
   async function replaceCandidateFile(cand, file) {
+    if (state.readingFiles || state.loading || !file) return;
     cand.error = null;
     state.step2Error = null;
-    if (!file) return;
     const ext = getFileExtension(file.name);
     if (!ALLOWED_EXTENSIONS.includes(ext)) {
       cand.error = t("errUnsupportedExt", { name: file.name });
@@ -365,6 +536,9 @@ export async function renderCvRolePage(outlet) {
       render();
       return;
     }
+
+    state.readingFiles = true;
+    render();
     try {
       const otherBytes = state.candidates.reduce(
         (acc, c) => (c.id === cand.id ? acc : acc + candidateByteSize(c)),
@@ -372,7 +546,6 @@ export async function renderCvRolePage(outlet) {
       );
       if (otherBytes + file.size > MAX_TOTAL_BYTES) {
         cand.error = t("errTotalTooLarge", { size: formatBytes(otherBytes + file.size) });
-        render();
         return;
       }
       const b64 = await readFileAsBase64(file);
@@ -384,8 +557,10 @@ export async function renderCvRolePage(outlet) {
       cand.cleared = false;
     } catch {
       cand.error = t("errFileReadFailed", { name: file.name });
+    } finally {
+      state.readingFiles = false;
+      render();
     }
-    render();
   }
 
   function clearCvContentFromMemory() {
@@ -437,6 +612,7 @@ export async function renderCvRolePage(outlet) {
   }
 
   async function submitScreening() {
+    if (state.loading || state.readingFiles) return;
     if (!validateStep1()) {
       state.step = 1;
       render();
@@ -479,11 +655,12 @@ export async function renderCvRolePage(outlet) {
       const body = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const msg =
+        const raw = body?.message || `HTTP ${response.status}`;
+        const friendly =
           response.status === 413
-            ? body?.message || t("errPayloadTooLarge")
-            : body?.message || `${t("errUnexpected")} (HTTP ${response.status})`;
-        state.apiError = { message: msg, canRetry: true };
+            ? t("errPayloadTooLarge")
+            : friendlyErrorMessage(raw, null);
+        state.apiError = { message: friendly, technical: raw, canRetry: true };
         return;
       }
 
@@ -497,8 +674,16 @@ export async function renderCvRolePage(outlet) {
         out.result === "error";
 
       if (isAgentError) {
-        const errMsg = out?.message || body?.message || body?.error || t("errUnexpected");
-        state.apiError = { message: String(errMsg), canRetry: true };
+        const raw = String(out?.message || body?.message || body?.error || "");
+        const singleTarget =
+          state.candidates.length === 1
+            ? state.candidates[0].label || state.candidates[0].filename || null
+            : null;
+        state.apiError = {
+          message: friendlyErrorMessage(raw, singleTarget),
+          technical: raw,
+          canRetry: true,
+        };
         return;
       }
 
@@ -510,9 +695,9 @@ export async function renderCvRolePage(outlet) {
     } catch (err) {
       if (controller.cvCleared) return;
       if (err && err.name === "AbortError") {
-        state.apiError = { message: t("errTimeout"), canRetry: true };
+        state.apiError = { message: t("errTimeout"), technical: "AbortError (90s timeout)", canRetry: true };
       } else {
-        state.apiError = { message: t("errNetwork"), canRetry: true };
+        state.apiError = { message: t("errNetwork"), technical: err?.message || "NetworkError", canRetry: true };
       }
     } finally {
       clearTimeout(timeoutId);
@@ -532,21 +717,38 @@ export async function renderCvRolePage(outlet) {
       placeholder: t("skillPlaceholder"),
     });
 
-    const handleAdd = () => {
-      if (addSkill(listKey, inputEl.value)) {
-        inputEl.value = "";
-        render();
-        const refocused = document.getElementById(inputId);
-        if (refocused) refocused.focus();
-      }
+    const addBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "cv-btn cv-btn-secondary",
+        disabled: true,
+      },
+      t("addSkillBtn")
+    );
+
+    const syncAddBtn = () => {
+      addBtn.disabled = !inputEl.value.trim();
     };
 
+    const handleAdd = () => {
+      const added = addSkill(listKey, inputEl.value);
+      if (added) {
+        inputEl.value = "";
+      }
+      render();
+      const refocused = document.getElementById(inputId);
+      if (refocused) refocused.focus();
+    };
+
+    inputEl.addEventListener("input", syncAddBtn);
     inputEl.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") {
         ev.preventDefault();
-        handleAdd();
+        if (inputEl.value.trim()) handleAdd();
       }
     });
+    addBtn.addEventListener("click", handleAdd);
 
     const tagsRow = el(
       "div",
@@ -554,7 +756,7 @@ export async function renderCvRolePage(outlet) {
       state.job[listKey].map((skill, idx) =>
         el(
           "span",
-          { className: "cv-tag" },
+          { className: "cv-tag cv-tag-has-remove" },
           skill,
           el(
             "button",
@@ -564,6 +766,7 @@ export async function renderCvRolePage(outlet) {
               "aria-label": `${t("removeSkillAria")} ${skill}`,
               onClick: () => {
                 state.job[listKey].splice(idx, 1);
+                state.skillNotes[listKey] = null;
                 render();
               },
             },
@@ -573,28 +776,86 @@ export async function renderCvRolePage(outlet) {
       )
     );
 
+    const noteMsg = state.skillNotes[listKey];
+
     return el(
       "div",
       { className: "cv-field" },
       el("label", { className: "cv-label", for: inputId }, t(labelKey)),
+      el("div", { className: "cv-tag-entry" }, inputEl, addBtn),
+      tagsRow,
+      noteMsg ? el("div", { className: "cv-field-note", role: "status" }, noteMsg) : null,
+      errorMsg ? el("div", { className: "cv-field-error", role: "alert" }, errorMsg) : null
+    );
+  }
+
+  function renderSkillsReviewBox() {
+    const reqList = state.job.required_skills;
+    const niceList = state.job.nice_to_have_skills;
+
+    return el(
+      "div",
+      { className: "cv-skills-review-box" },
+      el("h3", { className: "cv-review-subhead" }, t("skillsReviewTitle")),
+      el("p", { className: "cv-help-intro" }, t("skillsReviewIntro")),
       el(
         "div",
-        { className: "cv-tag-entry" },
-        inputEl,
+        { className: "cv-grid-2" },
         el(
-          "button",
-          { type: "button", className: "cv-btn cv-btn-secondary", onClick: handleAdd },
-          t("addSkillBtn")
+          "div",
+          {},
+          el(
+            "div",
+            { className: "cv-label" },
+            `${t("skillsReviewRequiredLabel")} (${p("skills", reqList.length)})`
+          ),
+          reqList.length > 0
+            ? el(
+                "div",
+                { className: "cv-tags-list" },
+                reqList.map((s) => el("span", { className: "cv-tag" }, s))
+              )
+            : el("div", { className: "cv-help" }, t("skillsReviewNone"))
+        ),
+        el(
+          "div",
+          {},
+          el(
+            "div",
+            { className: "cv-label" },
+            `${t("skillsReviewNiceLabel")} (${p("skills", niceList.length)})`
+          ),
+          niceList.length > 0
+            ? el(
+                "div",
+                { className: "cv-tags-list" },
+                niceList.map((s) => el("span", { className: "cv-tag" }, s))
+              )
+            : el("div", { className: "cv-help" }, t("skillsReviewNone"))
         )
-      ),
-      tagsRow,
-      errorMsg ? el("div", { className: "cv-field-error", role: "alert" }, errorMsg) : null
+      )
     );
   }
 
   function renderStep1() {
     const errs = state.step1Errors;
     const totalBox = el("div", { id: "cv-weights-total-box" });
+    const resetWeightsBtn = el(
+      "button",
+      {
+        type: "button",
+        className: "cv-btn cv-btn-secondary cv-btn-sm",
+        disabled: areWeightsEqual(state.weights, DEFAULT_WEIGHTS),
+        onClick: () => {
+          state.weights = { ...DEFAULT_WEIGHTS };
+          if (state.jobLevel) state.jobLevelEdited = true;
+          delete state.step1Errors.weights;
+          render();
+        },
+      },
+      t("resetWeightsBtn")
+    );
+
     const updateTotalBox = () => {
       const sum = weightsTotal();
       const rounded = Number(sum.toFixed(2));
@@ -608,8 +869,35 @@ export async function renderCvRolePage(outlet) {
           valid ? t("weightValidMsg") : t("weightInvalidMsg", { total: rounded })
         )
       );
+      resetWeightsBtn.disabled = areWeightsEqual(state.weights, DEFAULT_WEIGHTS);
     };
     updateTotalBox();
+
+    const levelSelect = el(
+      "select",
+      {
+        id: "cv-job-level",
+        className: "cv-select",
+        value: state.jobLevel,
+        onChange: (ev) => {
+          const level = ev.target.value;
+          state.jobLevel = level;
+          state.jobLevelEdited = false;
+          if (level && JOB_LEVEL_PRESETS[level]) {
+            const preset = JOB_LEVEL_PRESETS[level];
+            state.job.min_years_experience = String(preset.min_years_experience);
+            state.weights = { ...preset.weights };
+            delete state.step1Errors.min_years_experience;
+            delete state.step1Errors.weights;
+          }
+          render();
+        },
+      },
+      el("option", { value: "" }, t("jobLevelNone")),
+      ...Object.entries(JOB_LEVEL_PRESETS).map(([key, cfg]) =>
+        el("option", { value: key }, t(cfg.labelKey))
+      )
+    );
 
     const makeWeightField = (key, labelKey, helpKey) => {
       const id = `cv-w-${key}`;
@@ -623,8 +911,10 @@ export async function renderCvRolePage(outlet) {
         value: String(state.weights[key]),
         onInput: (ev) => {
           state.weights[key] = ev.target.value === "" ? 0 : Number(ev.target.value);
+          if (state.jobLevel) state.jobLevelEdited = true;
           delete state.step1Errors.weights;
           updateTotalBox();
+          syncClearBtn();
         },
       });
       return el(
@@ -643,6 +933,13 @@ export async function renderCvRolePage(outlet) {
       el(
         "div",
         { className: "cv-field" },
+        el("label", { className: "cv-label", for: "cv-job-level" }, t("jobLevelLabel")),
+        levelSelect,
+        el("div", { className: "cv-help" }, t("jobLevelHint"))
+      ),
+      el(
+        "div",
+        { className: "cv-field" },
         el("label", { className: "cv-label", for: "cv-job-title" }, t("jobTitleLabel")),
         el("input", {
           id: "cv-job-title",
@@ -653,6 +950,7 @@ export async function renderCvRolePage(outlet) {
           onInput: (ev) => {
             state.job.title = ev.target.value;
             delete state.step1Errors.title;
+            syncClearBtn();
           },
         }),
         errs.title ? el("div", { className: "cv-field-error", role: "alert" }, errs.title) : null
@@ -670,6 +968,7 @@ export async function renderCvRolePage(outlet) {
             onInput: (ev) => {
               state.job.description = ev.target.value;
               delete state.step1Errors.description;
+              syncClearBtn();
             },
           },
           state.job.description
@@ -707,7 +1006,9 @@ export async function renderCvRolePage(outlet) {
             value: String(state.job.min_years_experience),
             onInput: (ev) => {
               state.job.min_years_experience = ev.target.value;
+              if (state.jobLevel) state.jobLevelEdited = true;
               delete state.step1Errors.min_years_experience;
+              syncClearBtn();
             },
           }),
           errs.min_years_experience
@@ -729,6 +1030,7 @@ export async function renderCvRolePage(outlet) {
             onInput: (ev) => {
               state.job.min_score_threshold = ev.target.value;
               delete state.step1Errors.min_score_threshold;
+              syncClearBtn();
             },
           }),
           el("div", { className: "cv-help" }, t("minThresholdHint")),
@@ -736,7 +1038,8 @@ export async function renderCvRolePage(outlet) {
             ? el("div", { className: "cv-field-error", role: "alert" }, errs.min_score_threshold)
             : null
         )
-      )
+      ),
+      renderSkillsReviewBox()
     );
 
     const weightsCard = el(
@@ -746,21 +1049,9 @@ export async function renderCvRolePage(outlet) {
         "div",
         { className: "cv-section-head" },
         el("h2", { className: "cv-section-title" }, t("weightsSectionTitle")),
-        el(
-          "button",
-          {
-            type: "button",
-            className: "cv-btn cv-btn-secondary cv-btn-sm",
-            onClick: () => {
-              state.weights = { ...DEFAULT_WEIGHTS };
-              delete state.step1Errors.weights;
-              render();
-            },
-          },
-          t("resetWeightsBtn")
-        )
+        resetWeightsBtn
       ),
-      el("p", { className: "cv-help", style: { marginBottom: "12px" } }, t("weightsIntro")),
+      el("p", { className: "cv-help-intro" }, t("weightsIntro")),
       el(
         "div",
         { className: "cv-grid-4" },
@@ -797,15 +1088,17 @@ export async function renderCvRolePage(outlet) {
   }
 
   function renderStep2() {
+    const busy = state.loading || state.readingFiles;
     const batchFileInput = el("input", {
       id: "cv-batch-file-input",
       type: "file",
       className: "cv-visually-hidden",
       accept: ALLOWED_EXTENSIONS.join(","),
       multiple: true,
-      onChange: (ev) => {
-        handleIncomingFiles(ev.target.files);
+      onChange: async (ev) => {
+        const files = ev.target.files ? Array.from(ev.target.files) : [];
         ev.target.value = "";
+        await handleIncomingFiles(files);
       },
     });
 
@@ -822,13 +1115,15 @@ export async function renderCvRolePage(outlet) {
         className: "cv-dropzone",
         onDragover: (ev) => {
           ev.preventDefault();
-          dropzone.classList.add("is-dragover");
+          if (!busy) dropzone.classList.add("is-dragover");
         },
         onDragleave: () => dropzone.classList.remove("is-dragover"),
-        onDrop: (ev) => {
+        onDrop: async (ev) => {
           ev.preventDefault();
           dropzone.classList.remove("is-dragover");
-          handleIncomingFiles(ev.dataTransfer?.files);
+          if (!busy && ev.dataTransfer?.files) {
+            await handleIncomingFiles(ev.dataTransfer.files);
+          }
         },
       },
       batchFileInput,
@@ -842,17 +1137,20 @@ export async function renderCvRolePage(outlet) {
           {
             type: "button",
             className: "cv-btn cv-btn-primary",
-            disabled: state.candidates.length >= MAX_CANDIDATES,
+            disabled: busy || state.candidates.length >= MAX_CANDIDATES,
             onClick: () => batchFileInput.click(),
           },
-          t("chooseFilesBtn")
+          state.readingFiles
+            ? el("span", { className: "cv-btn-spinner", "aria-hidden": "true" })
+            : null,
+          state.readingFiles ? t("readingFilesBtn") : t("chooseFilesBtn")
         ),
         el(
           "button",
           {
             type: "button",
             className: "cv-btn cv-btn-secondary",
-            disabled: state.candidates.length >= MAX_CANDIDATES,
+            disabled: busy || state.candidates.length >= MAX_CANDIDATES,
             onClick: () => {
               if (state.candidates.length >= MAX_CANDIDATES) {
                 state.step2Error = t("errTooManyCandidates");
@@ -890,10 +1188,10 @@ export async function renderCvRolePage(outlet) {
         type: "file",
         className: "cv-visually-hidden",
         accept: ALLOWED_EXTENSIONS.join(","),
-        onChange: (ev) => {
+        onChange: async (ev) => {
           const f = ev.target.files?.[0];
           ev.target.value = "";
-          if (f) replaceCandidateFile(cand, f);
+          if (f) await replaceCandidateFile(cand, f);
         },
       });
 
@@ -909,9 +1207,13 @@ export async function renderCvRolePage(outlet) {
                 "button",
                 {
                   type: "button",
+                  role: "tab",
+                  "aria-selected": String(cand.mode === "file"),
                   className: `cv-mode-tab ${cand.mode === "file" ? "is-active" : ""}`,
+                  disabled: busy,
                   onClick: () => {
                     cand.mode = "file";
+                    cand.cvText = "";
                     cand.error = null;
                     render();
                   },
@@ -922,9 +1224,15 @@ export async function renderCvRolePage(outlet) {
                 "button",
                 {
                   type: "button",
+                  role: "tab",
+                  "aria-selected": String(cand.mode === "text"),
                   className: `cv-mode-tab ${cand.mode === "text" ? "is-active" : ""}`,
+                  disabled: busy,
                   onClick: () => {
                     cand.mode = "text";
+                    cand.filename = "";
+                    cand.fileBase64 = "";
+                    cand.fileBytes = 0;
                     cand.error = null;
                     render();
                   },
@@ -942,6 +1250,7 @@ export async function renderCvRolePage(outlet) {
                     {
                       type: "button",
                       className: "cv-btn cv-btn-secondary cv-btn-sm",
+                      disabled: busy,
                       onClick: () => singleInput.click(),
                     },
                     t("chooseSingleFileBtn")
@@ -956,7 +1265,7 @@ export async function renderCvRolePage(outlet) {
                 )
               : el(
                   "div",
-                  { className: "cv-field", style: { marginBottom: 0 } },
+                  { className: "cv-field cv-field-flush" },
                   el("label", { className: "cv-label", for: textId }, t("pastedTextLabel")),
                   el(
                     "textarea",
@@ -987,6 +1296,7 @@ export async function renderCvRolePage(outlet) {
             {
               type: "button",
               className: "cv-btn cv-btn-danger-ghost cv-btn-sm",
+              disabled: busy,
               onClick: () => {
                 state.candidates.splice(idx, 1);
                 state.step2Error = null;
@@ -1021,12 +1331,16 @@ export async function renderCvRolePage(outlet) {
       "section",
       { className: "cv-card" },
       el("h2", { className: "cv-section-title" }, t("cvsSectionTitle")),
-      el("p", { className: "cv-help", style: { marginBottom: "12px" } }, t("cvsLimitsSummary")),
+      el("p", { className: "cv-help-intro" }, t("cvsLimitsSummary")),
       dropzone,
       el(
         "div",
         { className: "cv-batch-meta" },
-        el("span", {}, `${t("candidatesCountLabel")}: ${state.candidates.length} / ${MAX_CANDIDATES}`),
+        el(
+          "span",
+          {},
+          `${t("candidatesCountLabel")}: ${p("candidates", state.candidates.length)} (${state.candidates.length} / ${MAX_CANDIDATES})`
+        ),
         el("span", {}, `${t("totalSizeLabel")}: `, totalSizeNode)
       ),
       state.step2Error
@@ -1047,6 +1361,7 @@ export async function renderCvRolePage(outlet) {
         {
           type: "button",
           className: "cv-btn cv-btn-secondary",
+          disabled: busy,
           onClick: () => {
             state.step = 1;
             render();
@@ -1059,9 +1374,13 @@ export async function renderCvRolePage(outlet) {
         {
           type: "button",
           className: "cv-btn cv-btn-primary",
+          disabled: busy,
           onClick: submitScreening,
         },
-        t("submitScreeningBtn")
+        state.loading
+          ? el("span", { className: "cv-btn-spinner", "aria-hidden": "true" })
+          : null,
+        state.loading ? t("submittingBtn") : t("submitScreeningBtn")
       )
     );
 
@@ -1111,13 +1430,69 @@ export async function renderCvRolePage(outlet) {
     );
   }
 
+  function renderConfigSummaryCard(out) {
+    const weightsUsed = out.scoring_config_used || state.weights;
+    const isDefaultWeights = areWeightsEqual(weightsUsed, DEFAULT_WEIGHTS);
+    const thresholdDisplay =
+      out.min_score_threshold === null || out.min_score_threshold === undefined
+        ? t("configThresholdNone")
+        : `${out.min_score_threshold} / 100`;
+
+    let jobLevelDisplay = t("jobLevelNone");
+    if (state.jobLevel && JOB_LEVEL_PRESETS[state.jobLevel]) {
+      const base = t(JOB_LEVEL_PRESETS[state.jobLevel].labelKey);
+      jobLevelDisplay = state.jobLevelEdited
+        ? `${base} ${t("jobLevelCustomizedSuffix")}`
+        : base;
+    }
+
+    return el(
+      "section",
+      { className: "cv-card" },
+      el(
+        "div",
+        { className: "cv-section-head" },
+        el("h2", { className: "cv-section-title" }, t("configSummaryTitle")),
+        el(
+          "span",
+          { className: "cv-source-badge" },
+          isDefaultWeights ? t("configWeightsSourceDefault") : t("configWeightsSourceCustom")
+        )
+      ),
+      el(
+        "div",
+        { className: "cv-kv-grid" },
+        el(
+          "div",
+          { className: "cv-kv-item" },
+          el("div", { className: "cv-kv-label" }, t("configJobLevelLabel")),
+          el("div", { className: "cv-kv-val" }, jobLevelDisplay)
+        ),
+        el(
+          "div",
+          { className: "cv-kv-item" },
+          el("div", { className: "cv-kv-label" }, t("configThresholdLabel")),
+          el("div", { className: "cv-kv-val" }, thresholdDisplay)
+        )
+      ),
+      el(
+        "div",
+        { className: "cv-config-pills" },
+        el("span", { className: "cv-tag" }, `${t("critRequiredSkills")}: ${weightsUsed.required_skills_weight}%`),
+        el("span", { className: "cv-tag" }, `${t("critExperience")}: ${weightsUsed.experience_weight}%`),
+        el("span", { className: "cv-tag" }, `${t("critNiceToHave")}: ${weightsUsed.nice_to_have_skills_weight}%`),
+        el("span", { className: "cv-tag" }, `${t("critRoleRelevance")}: ${weightsUsed.role_relevance_weight}%`)
+      )
+    );
+  }
+
   function renderCandidateDetail(entry) {
     const report = entry.report;
     const info = report.candidate_info || {};
     const expDisplay =
       report.relevant_experience_years === null || report.relevant_experience_years === undefined
         ? t("expUnknown")
-        : `${report.relevant_experience_years} ${t("expYearsSuffix")}`;
+        : p("years", report.relevant_experience_years);
 
     const breakdownKeys = [
       "required_skills",
@@ -1157,7 +1532,7 @@ export async function renderCvRolePage(outlet) {
           recommendationText(report.recommendation?.label)
         )
       ),
-      el("p", { className: "cv-help", style: { marginBottom: "12px" } }, t("detailDisplayOnlyNotice")),
+      el("p", { className: "cv-help-intro" }, t("detailDisplayOnlyNotice")),
       el(
         "div",
         { className: "cv-kv-grid" },
@@ -1189,7 +1564,8 @@ export async function renderCvRolePage(outlet) {
           "div",
           { className: "cv-kv-item" },
           el("div", { className: "cv-kv-label" }, t("fieldExperience")),
-          el("div", { className: "cv-kv-val" }, expDisplay)
+          el("div", { className: "cv-kv-val" }, expDisplay),
+          el("div", { className: "cv-help" }, t("expApproxNote"))
         )
       ),
       el(
@@ -1301,6 +1677,7 @@ export async function renderCvRolePage(outlet) {
           { className: "cv-banner cv-banner-danger", role: "alert" },
           el("div", { className: "cv-banner-title" }, t("errorBannerTitle")),
           el("p", {}, state.apiError.message),
+          renderTechDetails(state.apiError.technical),
           el(
             "div",
             { className: "cv-actions-row" },
@@ -1322,6 +1699,7 @@ export async function renderCvRolePage(outlet) {
                   {
                     type: "button",
                     className: "cv-btn cv-btn-primary",
+                    disabled: state.loading || state.readingFiles,
                     onClick: submitScreening,
                   },
                   t("retryBtn")
@@ -1374,25 +1752,25 @@ export async function renderCvRolePage(outlet) {
         "div",
         { className: "cv-stat-box" },
         el("div", { className: "cv-stat-label" }, t("statsJobTitle")),
-        el("div", { className: "cv-stat-val", style: { fontSize: "1rem" } }, out.job_title || "")
+        el("div", { className: "cv-stat-val cv-stat-val-sm" }, out.job_title || "")
       ),
       el(
         "div",
         { className: "cv-stat-box" },
         el("div", { className: "cv-stat-label" }, t("statsSubmitted")),
-        el("div", { className: "cv-stat-val" }, String(out.total_submitted ?? 0))
+        el("div", { className: "cv-stat-val" }, p("candidates", out.total_submitted ?? 0))
       ),
       el(
         "div",
         { className: "cv-stat-box" },
         el("div", { className: "cv-stat-label" }, t("statsEvaluated")),
-        el("div", { className: "cv-stat-val" }, String(out.evaluated_count ?? 0))
+        el("div", { className: "cv-stat-val" }, p("candidates", out.evaluated_count ?? 0))
       ),
       el(
         "div",
         { className: "cv-stat-box" },
         el("div", { className: "cv-stat-label" }, t("statsFailed")),
-        el("div", { className: "cv-stat-val" }, String(out.failed_count ?? 0))
+        el("div", { className: "cv-stat-val" }, p("candidates", out.failed_count ?? 0))
       )
     );
 
@@ -1407,8 +1785,8 @@ export async function renderCvRolePage(outlet) {
           render();
         },
       },
-      el("option", { value: "score_desc", selected: state.sortBy === "score_desc" }, t("sortScoreDesc")),
-      el("option", { value: "score_asc", selected: state.sortBy === "score_asc" }, t("sortScoreAsc"))
+      el("option", { value: "score_desc" }, t("sortScoreDesc")),
+      el("option", { value: "score_asc" }, t("sortScoreAsc"))
     );
 
     const recSelect = el(
@@ -1422,22 +1800,10 @@ export async function renderCvRolePage(outlet) {
           render();
         },
       },
-      el("option", { value: "all", selected: state.filterRec === "all" }, t("filterAll")),
-      el(
-        "option",
-        { value: "recommended_for_interview", selected: state.filterRec === "recommended_for_interview" },
-        t("recRecommended")
-      ),
-      el(
-        "option",
-        { value: "consider_with_reservations", selected: state.filterRec === "consider_with_reservations" },
-        t("recConsider")
-      ),
-      el(
-        "option",
-        { value: "needs_human_review", selected: state.filterRec === "needs_human_review" },
-        t("recNeedsReview")
-      )
+      el("option", { value: "all" }, t("filterAll")),
+      el("option", { value: "recommended_for_interview" }, t("recRecommended")),
+      el("option", { value: "consider_with_reservations" }, t("recConsider")),
+      el("option", { value: "needs_human_review" }, t("recNeedsReview"))
     );
 
     const minFilterInput = el("input", {
@@ -1489,7 +1855,7 @@ export async function renderCvRolePage(outlet) {
             recommendationText(recLabel)
           )
         ),
-        el("td", {}, `${matchedCount} / ${missingCount}`),
+        el("td", {}, `${p("skills", matchedCount)} / ${p("skills", missingCount)}`),
         el(
           "td",
           {},
@@ -1588,15 +1954,22 @@ export async function renderCvRolePage(outlet) {
                 el(
                   "tbody",
                   {},
-                  failed.map((f) =>
-                    el(
+                  failed.map((f) => {
+                    const target = f.cv_filename || f.candidate_label || f.candidate_id;
+                    const friendly = friendlyErrorMessage(f.reason || "", target);
+                    return el(
                       "tr",
                       {},
                       el("td", {}, f.candidate_label || f.candidate_id || "—"),
                       el("td", {}, f.cv_filename || "—"),
-                      el("td", {}, f.reason || "")
-                    )
-                  )
+                      el(
+                        "td",
+                        {},
+                        el("div", {}, friendly),
+                        renderTechDetails(f.reason)
+                      )
+                    );
+                  })
                 )
               )
             )
@@ -1637,6 +2010,7 @@ export async function renderCvRolePage(outlet) {
       {},
       advisoryBanner,
       statsRow,
+      renderConfigSummaryCard(out),
       rankedCard,
       selectedEntry ? renderCandidateDetail(selectedEntry) : null,
       failedCard,
@@ -1646,7 +2020,7 @@ export async function renderCvRolePage(outlet) {
 
   function render() {
     const isRtl = state.lang === "ar";
-    const canGoStep2 = state.step >= 2;
+    const busy = state.loading || state.readingFiles;
     const canGoStep3 = Boolean(state.output || state.apiError || state.loading);
 
     const workspace = el(
@@ -1682,11 +2056,12 @@ export async function renderCvRolePage(outlet) {
             },
             t("langToggleLabel")
           ),
-          el(
+          (clearBtnEl = el(
             "button",
             {
               type: "button",
               className: "cv-btn cv-btn-danger-ghost cv-btn-sm",
+              disabled: isStatePristine() && !busy,
               onClick: () => {
                 if (activeAbortController) {
                   activeAbortController.cvCleared = true;
@@ -1698,7 +2073,7 @@ export async function renderCvRolePage(outlet) {
               },
             },
             t("clearAllBtn")
-          )
+          ))
         )
       ),
       el("div", { className: "cv-banner", role: "note" }, t("privacyNotice")),
@@ -1710,8 +2085,10 @@ export async function renderCvRolePage(outlet) {
           {
             type: "button",
             className: `cv-step-btn ${state.step === 1 ? "is-active" : state.step > 1 ? "is-done" : ""}`,
+            disabled: busy,
             "aria-current": state.step === 1 ? "step" : undefined,
             onClick: () => {
+              if (busy) return;
               state.step = 1;
               render();
             },
@@ -1723,9 +2100,10 @@ export async function renderCvRolePage(outlet) {
           {
             type: "button",
             className: `cv-step-btn ${state.step === 2 ? "is-active" : state.step > 2 ? "is-done" : ""}`,
-            disabled: !canGoStep2 && state.step !== 2,
+            disabled: busy,
             "aria-current": state.step === 2 ? "step" : undefined,
             onClick: () => {
+              if (busy) return;
               if (state.step === 1 && !validateStep1()) {
                 render();
                 return;
@@ -1741,10 +2119,10 @@ export async function renderCvRolePage(outlet) {
           {
             type: "button",
             className: `cv-step-btn ${state.step === 3 ? "is-active" : ""}`,
-            disabled: !canGoStep3,
+            disabled: busy || !canGoStep3,
             "aria-current": state.step === 3 ? "step" : undefined,
             onClick: () => {
-              if (canGoStep3) {
+              if (!busy && canGoStep3) {
                 state.step = 3;
                 render();
               }
