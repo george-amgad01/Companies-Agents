@@ -438,6 +438,7 @@ export async function renderCustomerComplaintsPage(outlet) {
       submitBtn.disabled = true;
       submitBtn.textContent = t.submittingBtn;
 
+      let draftToRestore = null;
       try {
         const output = await submitAgent03Task(payload);
         // Clear sensitive inputs immediately after request completes.
@@ -455,7 +456,6 @@ export async function renderCustomerComplaintsPage(outlet) {
           title: t.successSubmitBanner,
           message: `${t.fieldComplaintId}: ${output.complaint_id}`,
         };
-        render();
       } catch (err) {
         const errorKey = err && err.errorKey ? err.errorKey : "unknown";
         const friendly =
@@ -467,11 +467,11 @@ export async function renderCustomerComplaintsPage(outlet) {
           rawDetails: err && err.rawMessage ? err.rawMessage : "",
           retryFn: () => performSubmit(),
         };
-        const currentDraft = snapshotFormInputs(outlet.querySelector(".cc-page"));
-        render(currentDraft);
+        draftToRestore = snapshotFormInputs(outlet.querySelector(".cc-page"));
       } finally {
         state.busy = false;
       }
+      render(draftToRestore);
     }
 
     const form = el("form", { className: "cc-form", attrs: { novalidate: "novalidate" } }, [
@@ -856,6 +856,7 @@ export async function renderCustomerComplaintsPage(outlet) {
         state.busy = true;
         state.feedbackBanner = null;
         applyBtn.disabled = true;
+        let draftToRestore = null;
         try {
           const output = await submitAgent03Task(payload);
           upsertSessionComplaint(output);
@@ -867,7 +868,6 @@ export async function renderCustomerComplaintsPage(outlet) {
               output.status
             )}`,
           };
-          render();
         } catch (err) {
           const errorKey = err && err.errorKey ? err.errorKey : "unknown";
           state.feedbackBanner = {
@@ -877,10 +877,11 @@ export async function renderCustomerComplaintsPage(outlet) {
             rawDetails: err && err.rawMessage ? err.rawMessage : "",
             retryFn: () => runTransition(payload),
           };
-          render(snapshotFormInputs(outlet.querySelector(".cc-page")));
+          draftToRestore = snapshotFormInputs(outlet.querySelector(".cc-page"));
         } finally {
           state.busy = false;
         }
+        render(draftToRestore);
       }
 
       const transForm = el("form", { className: "cc-form", attrs: { novalidate: "novalidate" } }, [
@@ -1042,6 +1043,7 @@ export async function renderCustomerComplaintsPage(outlet) {
         state.busy = true;
         state.feedbackBanner = null;
         approvalBtn.disabled = true;
+        let draftToRestore = null;
         try {
           const output = await submitAgent03Task(payload);
           upsertSessionComplaint(output);
@@ -1053,7 +1055,6 @@ export async function renderCustomerComplaintsPage(outlet) {
               output.status
             )}`,
           };
-          render();
         } catch (err) {
           const errorKey = err && err.errorKey ? err.errorKey : "unknown";
           state.feedbackBanner = {
@@ -1063,10 +1064,11 @@ export async function renderCustomerComplaintsPage(outlet) {
             rawDetails: err && err.rawMessage ? err.rawMessage : "",
             retryFn: () => runApproval(payload),
           };
-          render(snapshotFormInputs(outlet.querySelector(".cc-page")));
+          draftToRestore = snapshotFormInputs(outlet.querySelector(".cc-page"));
         } finally {
           state.busy = false;
         }
+        render(draftToRestore);
       }
 
       const approvalForm = el("form", { className: "cc-form", attrs: { novalidate: "novalidate" } }, [
