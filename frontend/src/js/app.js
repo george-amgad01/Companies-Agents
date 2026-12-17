@@ -12,6 +12,7 @@ import { renderAgentPage } from "./views/agent-page.js";
 import { renderCustomerComplaintsPage } from "../agents/customer_complaints/page.js";
 import { renderOrchestrator } from "./views/orchestrator.js";
 import { renderCvRolePage } from "../agents/cv_role/cv-role-page.js";
+import { renderEmployeeTask } from "./views/employee-task.js";
 
 // Dedicated agent pages keyed by directory (other agents, e.g. cv_role, add entries here).
 const AGENT_PAGES = {
@@ -51,7 +52,11 @@ async function route() {
   setActiveNav(path);
   outlet.innerHTML = '<div class="loading"></div>';
 
-  if (path === "/" || path === "") {
+  const taskMatch = path.match(/^\/tasks\/([^/]+)$/);
+
+  if (taskMatch) {
+    await renderEmployeeTask(outlet, decodeURIComponent(taskMatch[1]));
+  } else if (path === "/" || path === "") {
     await renderDashboard(outlet, catalog);
   } else if (path === "/orchestrator") {
     await renderOrchestrator(outlet, catalog);

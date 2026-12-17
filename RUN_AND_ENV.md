@@ -81,3 +81,61 @@ PostgreSQL + pgvector (optional; app reports `not_configured` without it), Redis
 
 ## 12. Documentation Map
 See root `README.md` §38 and `docs/TEAM_DEVELOPMENT_GUIDE.md`.
+---
+
+## 13. Email Agent (agent_01) — macOS / zsh
+
+The Email Agent runs inside the existing backend. No extra service is required: it uses
+PostgreSQL when `DATABASE_URL` is reachable and otherwise falls back to
+`backend/data/email_agent.db` (SQLite), which the API reports as `sqlite (local fallback)`.
+
+### 13.1 Install and run
+```bash
+cd ~/Companies-Agents/backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m flask --app app run --debug
+```
+
+Second Terminal for the dashboard:
+```bash
+cd ~/Companies-Agents/frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173/#/agents/email and press **Load sample emails**.
+
+### 13.2 Exercise the API
+```bash
+curl -s -X POST http://localhost:5000/api/agents/email/samples \
+  -H 'Content-Type: application/json' -d '{"process": true}' | python3 -m json.tool
+curl -s http://localhost:5000/api/agents/email/stats | python3 -m json.tool
+curl -s "http://localhost:5000/api/agents/email/ranked?limit=5" | python3 -m json.tool
+curl -s -X POST http://localhost:5000/api/tasks -H 'Content-Type: application/json' \
+  -d '{"agent_id":"agent_01","input":{"action":"stats"}}' | python3 -m json.tool
+```
+
+### 13.3 Import your own email
+```bash
+curl -s -X POST http://localhost:5000/api/agents/email/emails \
+  -H 'Content-Type: application/json' \
+  -d '{"sender":"manager@company.com","subject":"Contract signature needed","body":"Please sign the contract by tomorrow 4 PM so payroll is not delayed.","process":true}' \
+  | python3 -m json.tool
+```
+
+### 13.4 Tests
+```bash
+cd ~/Companies-Agents/backend
+python -m pytest -q          # 76 passed
+```
+
+### 13.5 Optional: real LLM
+Fill `KILO_GATEWAY_BASE_URL`, `KILO_GATEWAY_API_KEY`, `KILO_GATEWAY_MODEL` in `backend/.env`.
+Without them the agent uses its deterministic engine and each record says
+`engine: heuristic`, `llm_status: not_configured`.
+
+### 13.6 Note on requirements
+`langchain` is pinned to `1.4.10`: the previously listed `1.5.2` is not published on
+PyPI, so `pip install -r requirements.txt` failed before this change.

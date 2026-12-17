@@ -4,6 +4,7 @@ import { api } from "../api/api.js";
 import { agentCard } from "../components/agent-card.js";
 import { taskList } from "../components/task-list.js";
 import { escapeHtml } from "../components/status-badge.js";
+import { renderEmployeeTaskStats } from "../components/employee-task-stats.js";
 
 export async function renderDashboard(outlet, catalog) {
   outlet.innerHTML = `
@@ -57,4 +58,9 @@ export async function renderDashboard(outlet, catalog) {
     document.getElementById("dash-tasks").innerHTML =
       '<div class="error-msg">Unable to load tasks.</div>';
   }
+
+  // Employee task monitoring (Meeting Agent).
+  const employeeStats = document.createElement("div");
+  outlet.appendChild(employeeStats);
+  await renderEmployeeTaskStats(employeeStats);
 }
