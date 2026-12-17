@@ -17,13 +17,16 @@ from app.agents.agent_04.schemas import (
     MAX_CV_BYTES,
     MAX_CVS_PER_REQUEST,
     MAX_TOTAL_REQUEST_BYTES,
+    MIN_MATCH_CONFIDENCE_AUTO,
     THRESHOLD_CONSIDER_BAND,
     Agent04Input,
     Agent04Output,
     CriterionScore,
     CVDocumentInput,
     FailedCandidateEntry,
+    LLMAnalysisPayload,
     ScoringConfig,
+    SkillMatchDetail,
 )
 
 
@@ -213,3 +216,95 @@ def test_unknown_experience_criterion_and_failed_candidates_output():
     )
     assert out.failed_count == 1
     assert out.failed_candidates[0].reason == "Corrupt PDF header"
+
+
+def test_skill_match_detail_validation_and_low_confidence_review_flag():
+    exact = SkillMatchDetail(
+        required_skill="Python",
+        cv_skill="Python 3",
+        match_type="exact",
+        evidence="Built REST APIs using Python 3 and Flask.",
+        confidence=0.95,
+    )
+    assert exact.needs_review is False
+
+    low_conf = SkillMatchDetail(
+        required_skill="Kubernetes",
+        cv_skill="Container orchestration",
+        match_type="semantic",
+        evidence="Managed container orchestration in staging.",
+        confidence=MIN_MATCH_CONFIDENCE_AUTO - 0.1,
+    )
+    assert low_conf.needs_review is True
+
+    missing = SkillMatchDetail(
+        required_skill="GraphQL",
+        cv_skill="should be cleared",
+        match_type="missing",
+        confidence=0.9,
+    )
+    assert missing.cv_skill is None
+
+    # Accepted match without evidence must fail validation
+    with pytest.raises(ValidationError, match="evidence"):
+        SkillMatchDetail(
+            required_skill="Docker",
+            cv_skill="Docker",
+            match_type="exact",
+            evidence="   ",
+            confidence=0.9,
+        )
+
+    # Confidence outside [0, 1] must fail validation
+    with pytest.raises(ValidationError):
+        SkillMatchDetail(
+            required_skill="Docker",
+            match_type="missing",
+            confidence=1.5,
+        )
+
+
+def test_llm_analysis_payload_distinguishes_experience_kinds():
+    payload = LLMAnalysisPayload(
+        extraction={
+            "skills": [{"skill": "Python", "evidence": "3 years Python"}],
+            "work_experience": [
+                {
+                    "role_title": "Backend Intern",
+                    "organization": "Acme",
+                    "kind": "internship",
+                    "start_date": "2022-06",
+                    "end_date": "2022-09",
+                    "duration_months": 3,
+                    "evidence": "Backend Intern at Acme (Jun 2022 - Sep 2022)",
+                },
+                {
+                    "role_title": "Software Engineer",
+                    "organization": "Beta Corp",
+                    "kind": "employment",
+                    "start_date": "2023-01",
+                    "end_date": "Present",
+                    "evidence": "Software Engineer at Beta Corp (2023-01 - Present)",
+                },
+            ],
+            "projects": [
+                {
+                    "name": "Task Tracker",
+                    "technologies": ["Flask", "SQLite"],
+                    "evidence": "Built Task Tracker using Flask and SQLite.",
+                }
+            ],
+        },
+        skill_matches=[
+            {
+                "required_skill": "Python",
+                "cv_skill": "Python",
+                "match_type": "exact",
+                "evidence": "3 years Python",
+                "confidence": 0.98,
+            }
+        ],
+    )
+    assert payload.extraction.work_experience[0].kind == "internship"
+    assert payload.extraction.work_experience[1].kind == "employment"
+    assert payload.extraction.projects[0].name == "Task Tracker"

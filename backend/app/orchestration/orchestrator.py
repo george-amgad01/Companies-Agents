@@ -11,6 +11,7 @@ from app.core.logging import get_logger
 from app.core.exceptions import AgentNotFoundError, AgentNotReadyError, ValidationError
 from app.orchestration.agent_registry import get_agent_registry
 from app.orchestration.graph_builder import build_graph
+from app.integrations.kilo_gateway import get_kilo_client
 
 logger = get_logger(__name__)
 
@@ -162,13 +163,14 @@ class CentralOrchestrator:
         registry = get_agent_registry()
         agents = registry.list_agents()
         ready = sum(1 for a in agents if a.get("implementation_status") == "ready")
+        kilo = get_kilo_client()
         return {
             "success": True,
             "status": "healthy",
             "orchestrator": "operational",
             "agents_registered": registry.agent_count(),
             "agents_ready": ready,
-            "kilo_gateway": "not_configured",
+            "kilo_gateway": "configured" if kilo.is_configured() else "not_configured",
             "database": "not_configured",
             "redis": "not_configured",
             "version": "1.0.0-foundation",
