@@ -11,6 +11,7 @@ import { renderDashboard } from "./views/dashboard.js";
 import { renderAgentPage } from "./views/agent-page.js";
 import { renderCustomerComplaintsPage } from "../agents/customer_complaints/page.js";
 import { renderOrchestrator } from "./views/orchestrator.js";
+import { renderCvRolePage } from "../agents/cv_role/cv-role-page.js";
 
 // Dedicated agent pages keyed by directory (other agents, e.g. cv_role, add entries here).
 const AGENT_PAGES = {
@@ -54,6 +55,8 @@ async function route() {
     await renderDashboard(outlet, catalog);
   } else if (path === "/orchestrator") {
     await renderOrchestrator(outlet, catalog);
+  } else if (path === "/agents/cv_role") {
+    await renderCvRolePage(outlet, catalog);
   } else {
     const m = path.match(/^\/agents\/([^/]+)$/);
     if (m) {
