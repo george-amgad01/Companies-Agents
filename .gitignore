@@ -71,3 +71,7 @@ logs/
 htmlcov/
 .coverage
 .pytest_cache/
+
+# Email Agent local fallback database
+backend/data/
+*.db

@@ -7,7 +7,8 @@ python-dotenv==1.0.1
 requests==2.32.3
 
 # AI and orchestration (LangChain / LangGraph)
-langchain==1.5.2
+# langchain 1.5.2 is not published on PyPI; 1.4.10 is the current release.
+langchain==1.4.10
 langgraph==1.2.25
 
 # Database
@@ -16,6 +17,9 @@ sqlalchemy==2.0.29
 
 # Redis
 redis==5.0.1
+
+# Meeting Agent (agent_06) reminder scheduler
+APScheduler>=3.10,<4
 
 # Testing
 pytest==8.2.2

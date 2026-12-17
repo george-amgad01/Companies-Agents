@@ -15,6 +15,18 @@ Base URL (dev): `http://localhost:5000`. All responses are JSON.
 | POST | `/api/tasks` | Submit a task | 202 | 400 `validation_error`, 404 `agent_not_found`, 500 |
 | GET | `/api/tasks/{task_id}` | Task status + output | 200 | 404 `task_not_found`, 500 |
 | GET | `/api/tasks` | Task history | 200 | 500 `list_tasks_failed` |
+| GET | `/api/agents/email/status` | Email Agent readiness (agent, DB, LLM) | 200 | 500 |
+| GET | `/api/agents/email/stats` | Email totals + per-priority counts | 200 | 500 |
+| GET | `/api/agents/email/emails` | List emails (`priority`, `status`, `q`, `limit`, `ranked`) | 200 | 400 `validation_error`, 503 `database_unavailable` |
+| POST | `/api/agents/email/emails` | Import email(s) | 201 | 400 `validation_error`, 503 |
+| GET | `/api/agents/email/emails/{email_id}` | Email processing details | 200 | 404 `email_not_found` |
+| GET | `/api/agents/email/emails/{email_id}/summary` | Stored summary | 200 | 404 |
+| GET | `/api/agents/email/emails/{email_id}/priority` | Priority + explanation + confidence | 200 | 404 |
+| POST | `/api/agents/email/emails/{email_id}/process` | Process / reprocess one email | 200 | 404, 400, 503 |
+| POST | `/api/agents/email/process` | Process named or pending emails | 200 | 400, 503 |
+| GET | `/api/agents/email/ranked` | Emails ranked by priority then deadline | 200 | 400, 503 |
+| POST | `/api/agents/email/analyze` | Summarise + classify without storing | 200 | 400 |
+| POST | `/api/agents/email/samples` | Import the sample email set | 200 | 503 |
 
 ## 2. Schemas
 

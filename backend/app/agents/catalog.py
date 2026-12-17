@@ -26,14 +26,58 @@ AGENT_CATALOG: list[dict[str, Any]] = [
         "display_name": "Email",
         "route": "/agents/email",
         "agent_type": None,
-        "description": "Email specialist agent. Business responsibilities pending project owner specification.",
-        "capabilities": [],
-        "status": "registered",
-        "implementation_status": "pending_configuration",
+        "description": (
+            "Summarises incoming email and ranks it by priority "
+            "(CRITICAL/HIGH/MEDIUM/LOW) with an explanation and confidence score."
+        ),
+        "capabilities": [
+            "email.summarize",
+            "email.classify_priority",
+            "email.rank",
+            "email.extract_deadlines",
+            "email.import",
+            "email.store",
+        ],
+        "status": "ready",
+        "implementation_status": "ready",
         "registration_status": "registered",
-        "input_schema": {},
-        "output_schema": {},
-        "permission_requirements": [],
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "status",
+                        "stats",
+                        "list_ranked",
+                        "get_email",
+                        "import_emails",
+                        "process_email",
+                        "reprocess_email",
+                        "process_pending",
+                        "analyze_email",
+                        "load_samples",
+                    ],
+                },
+                "email": {"type": "object"},
+                "emails": {"type": "array", "items": {"type": "object"}},
+                "email_id": {"type": "string"},
+                "priority": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]},
+                "limit": {"type": "integer"},
+                "force": {"type": "boolean"},
+                "process": {"type": "boolean"},
+            },
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {
+                "agent_id": {"type": "string"},
+                "result": {"type": "string"},
+                "action": {"type": "string"},
+                "data": {"type": "object"},
+            },
+        },
+        "permission_requirements": ["email:read", "email:analyze", "email:store"],
         "execution_interface": "orchestrator_dispatch",
     },
     {
@@ -128,13 +172,36 @@ AGENT_CATALOG: list[dict[str, Any]] = [
         "display_name": "Meeting",
         "route": "/agents/meeting",
         "agent_type": None,
-        "description": "Meeting specialist agent. Business responsibilities pending project owner specification.",
-        "capabilities": [],
+        "description": (
+            "Meeting Intelligence Agent: analyzes transcripts, extracts "
+            "decisions and action items, and enables employee task creation, "
+            "notification, reminders and status tracking."
+        ),
+        "capabilities": [
+            "meeting_summarization",
+            "decision_extraction",
+            "action_item_extraction",
+            "employee_task_creation",
+            "email_notifications",
+            "task_reminders",
+            "task_status_tracking",
+            "employee_comments",
+            "admin_task_statistics",
+        ],
         "status": "registered",
-        "implementation_status": "pending_configuration",
+        "implementation_status": "ready",
         "registration_status": "registered",
-        "input_schema": {},
-        "output_schema": {},
+        "input_schema": {
+            "required": ["transcript"],
+            "properties": {
+                "transcript": {"type": "string"},
+                "employee_emails": {"type": "object"},
+                "meeting_date": {"type": "string"},
+            },
+        },
+        "output_schema": {
+            "required": ["summary", "decisions", "action_items"]
+        },
         "permission_requirements": [],
         "execution_interface": "orchestrator_dispatch",
     },

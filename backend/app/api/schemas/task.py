@@ -18,3 +18,7 @@ class TaskResponse(BaseModel):
     status: str
     output: Optional[dict[str, Any]] = None
     error: Optional[str] = None
+    action_tasks: list[str] = Field(
+        default_factory=list,
+        description="IDs of employee action tasks created from a meeting.",
+    )
