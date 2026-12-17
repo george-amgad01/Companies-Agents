@@ -59,6 +59,15 @@ def create_app() -> Flask:
         except Exception as exc:
             logger.warning("Email Agent schema bootstrap skipped: %s", exc)
 
+        # Create the Meeting Agent's tables when they are missing. As above,
+        # a database outage must not stop the platform from starting.
+        try:
+            from app.repositories.meeting_repository import get_meeting_repository
+
+            get_meeting_repository().init_schema()
+        except Exception as exc:
+            logger.warning("Meeting Agent schema bootstrap skipped: %s", exc)
+
         logger.info("Flask application created; orchestrator and registry initialized")
 
     @app.get("/")
@@ -77,6 +86,10 @@ def create_app() -> Flask:
                     "submit_task": "/api/tasks",
                     "task_status": "/api/tasks/<task_id>",
                     "task_history": "/api/tasks",
+                    "employee_tasks": "/api/tasks/employee",
+                    "task_statistics": "/api/tasks/statistics",
+                    "update_task_status": "/api/tasks/<task_id>/status",
+                    "run_task_reminders": "/api/tasks/reminders/run",
                 },
             }
         )

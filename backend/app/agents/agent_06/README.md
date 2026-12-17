@@ -1,67 +1,90 @@
-# Agent 06 — Reserved Agent Slot
+# Agent 06 — Meeting Intelligence Agent
 
 ## Agent Identity
 - **Agent ID:** `agent_06`
-- **Name:** Agent 06
+- **Name:** Meeting
 - **Slot:** 6 of 6
 - **Registration status:** registered
-- **Implementation status:** pending_configuration
-- **Available:** No
-
-## Original Concept
-**TBD — Project Owner Input Required.** Authoritative idea in master prompt §19 (placeholder). No business responsibility assigned.
+- **Implementation status:** ready
+- **Available:** Yes (requires Kilo Gateway configuration for LLM analysis)
 
 ## Business Purpose
-To be defined by the project owner. Currently a registered placeholder returning `pending_configuration`.
-
-## Problems It Addresses
-TBD — Project Owner Input Required.
+Converts meeting transcripts into structured, evidence-backed analysis and
+individual employee action tasks that can be assigned, notified, tracked and
+reported on.
 
 ## Responsibilities
-TBD — Project Owner Input Required.
+- Analyze meeting transcripts through the Kilo Gateway (the platform's only LLM integration).
+- Extract a summary, explicit decisions and action items with supporting evidence.
+- Persist each analysis in the Meeting Agent's database tables.
+- Create one employee task per action item through the central orchestrator.
+- Send task notification and deadline-reminder emails when SMTP is configured.
+- Track status transitions and employee comments; provide admin task statistics.
 
 ## Non-Responsibilities
-No invented rules/policies/limits; no direct provider LLM calls; no competing orchestrator/registry; no fabricated success.
+- No invented decisions, employees, deadlines or fabricated success.
+- No direct provider LLM calls (Kilo Gateway only).
+- No competing orchestrator or registry — all work is dispatched centrally.
+- No sending email without valid SMTP configuration.
 
 ## Expected Inputs
-TBD. Currently a generic JSON object.
+```json
+{
+  "transcript": "Ahmed will prepare the launch report by Friday.",
+  "employee_emails": {"Ahmed": "ahmed@example.com"},
+  "meeting_date": "2026-12-17"
+}
+```
+`transcript` is required. `employee_emails` and `meeting_date` are optional;
+relative deadlines cannot be resolved without a meeting date.
 
 ## Expected Outputs
 ```json
-{"agent_id":"agent_06","result":"pending_configuration",
- "message":"Agent 06 is registered but has no specialized implementation yet. Awaiting project owner specification.",
- "implemented": false}
+{
+  "agent_id": "agent_06",
+  "result": "success",
+  "analysis": {"summary": "...", "decisions": [], "action_items": []},
+  "meeting_id": 1,
+  "meeting_saved": true,
+  "provider": "kilo_gateway",
+  "model": "..."
+}
+```
+When Kilo Gateway is unconfigured the agent truthfully returns
+`result: "not_configured"` and the orchestrator marks the task
+`pending_configuration`.
+
+## Workflow
+Submit `POST /api/tasks` (`agent_06`) → validate → route via LangGraph →
+`Agent06.execute` → persist analysis → orchestrator creates employee tasks →
+send notifications when configured → employee updates status → reminders and
+statistics.
+
+## API Endpoints
+- `GET /api/tasks/employee` — list employee action tasks.
+- `GET /api/tasks/statistics` — admin task statistics.
+- `PATCH /api/tasks/<task_id>/status` — status transition + comment.
+- `POST /api/tasks/reminders/run` — run the overdue reminder check once.
+- `POST /api/tasks` — response includes `action_tasks` IDs.
+
+## Configuration (backend/.env.example)
+- `KILO_GATEWAY_*` — required for transcript analysis.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_PASSWORD` — optional employee email.
+- `MEETING_AGENT_DATABASE_URL`, `MEETING_AGENT_ALLOW_SQLITE_FALLBACK`,
+  `MEETING_AGENT_SQLITE_PATH` — optional persistence overrides (defaults to `DATABASE_URL`).
+- `FRONTEND_URL` — base URL used in task notification links.
+- `MEETING_REMINDER_INTERVAL_HOURS` — standalone scheduler interval.
+
+Run the reminder worker with:
+```bash
+python -m app.services.reminder_scheduler
 ```
 
-## Main Scenarios
-TBD — Project Owner Input Required.
-
-## Expected Workflows
-Submit `agent_06` → validate → route to `agent_agent_06` → `Agent06.execute` (placeholder) → result → poll.
-
-## Tools and Integrations
-None defined. Declare in `agent_06/tools.py` once specified.
-
-## Dependencies
-`base/base_agent.py`, `orchestration/agent_registry.py`, `orchestration/orchestrator.py`, `integrations/kilo_gateway/__init__.py`.
-
-## Orchestrator Integration
-Subclass `BaseAgent` (`agent_id="agent_06"`); auto-registered; keep slot synced.
-
-## Relationship with Other Agents
-None assigned.
-
-## Development Phases
-Foundation (complete) → Specification (pending) → Implementation (pending) → Testing (pending).
-
-## Testing Plan
-Imports; metadata; placeholder execute; routing.
-
-## Current Status
-Placeholder.
+## Development Status
+Implemented: registration, schemas, LLM analysis, persistence, task creation,
+notifications, reminders, status lifecycle, statistics, API and frontend.
 
 ## Known Limitations
-No responsibility; no tools; no Kilo usage; in-memory only.
-
-## Candidate Context (illustrative only — NOT an assignment)
-Brief opportunity family "knowledge / documents / reporting / IT support" is shown only to help the owner decide; it is **not** assigned to Agent 06.
+- External Kilo Gateway credentials and SMTP delivery must be verified in the target environment.
+- Authorization/authentication for employee task endpoints is not yet enforced.
+- Email delivery failures are recorded in task state (`notification_status`) and retried only via a new run.

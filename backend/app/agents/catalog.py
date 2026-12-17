@@ -172,13 +172,36 @@ AGENT_CATALOG: list[dict[str, Any]] = [
         "display_name": "Meeting",
         "route": "/agents/meeting",
         "agent_type": None,
-        "description": "Meeting specialist agent. Business responsibilities pending project owner specification.",
-        "capabilities": [],
+        "description": (
+            "Meeting Intelligence Agent: analyzes transcripts, extracts "
+            "decisions and action items, and enables employee task creation, "
+            "notification, reminders and status tracking."
+        ),
+        "capabilities": [
+            "meeting_summarization",
+            "decision_extraction",
+            "action_item_extraction",
+            "employee_task_creation",
+            "email_notifications",
+            "task_reminders",
+            "task_status_tracking",
+            "employee_comments",
+            "admin_task_statistics",
+        ],
         "status": "registered",
-        "implementation_status": "pending_configuration",
+        "implementation_status": "ready",
         "registration_status": "registered",
-        "input_schema": {},
-        "output_schema": {},
+        "input_schema": {
+            "required": ["transcript"],
+            "properties": {
+                "transcript": {"type": "string"},
+                "employee_emails": {"type": "object"},
+                "meeting_date": {"type": "string"},
+            },
+        },
+        "output_schema": {
+            "required": ["summary", "decisions", "action_items"]
+        },
         "permission_requirements": [],
         "execution_interface": "orchestrator_dispatch",
     },
