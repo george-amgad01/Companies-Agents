@@ -7,6 +7,7 @@ from flask import Flask, jsonify
 from app.config.settings import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.exceptions import CompanyAgentError
+from app.core.security import require_secret_key
 
 logger = get_logger(__name__)
 
@@ -22,7 +23,8 @@ def create_app() -> Flask:
     configure_logging()
 
     app = Flask(__name__)
-    app.config["SECRET_KEY"] = settings.secret_key
+    # Refuse to start with the development fallback key in production.
+    app.config["SECRET_KEY"] = require_secret_key()
     app.config["ENV"] = settings.flask_env
     app.config["DEBUG"] = settings.flask_debug
     app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024  # 32 MB for base64 CV batches

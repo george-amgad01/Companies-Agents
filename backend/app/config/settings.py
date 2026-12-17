@@ -6,7 +6,12 @@ import os
 from functools import lru_cache
 from typing import Optional
 
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field
+
+# Load the backend .env once, centrally, so every consumer of get_settings()
+# sees the same environment regardless of which module was imported first.
+load_dotenv()
 
 
 class DatabaseSettings(BaseModel):
