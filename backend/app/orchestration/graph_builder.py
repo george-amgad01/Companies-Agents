@@ -234,7 +234,8 @@ def _make_agent_node(agent_id: str):
                     result.get("error") is True or result.get("result") == "error"
                 )
                 pending = isinstance(result, dict) and (
-                    result.get("result") == "pending_configuration"
+                    result.get("result")
+                    in {"pending_configuration", "not_configured"}
                 )
                 if reported_error:
                     state["status"] = "failed"
