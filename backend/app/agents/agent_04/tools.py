@@ -1,8 +1,9 @@
 """Agent 04 (CV & Role) deterministic screening tools.
 
 IMPORTANT:
-- All tools here are strictly deterministic. No LLM or Kilo Gateway calls
-  are made so candidate CV data is never sent externally.
+- Scoring tools are strictly deterministic. An optional, opt-in AI summary
+  (use_llm) can add advisory text only; it never changes score or ranking,
+  and contact details are removed before anything is sent.
 - Never log raw CV text or candidate personal details (name, email, phone).
 - Scoring relies ONLY on skills, relevant experience, and job-description
   keyword overlap. Demographic or personal attributes are never scored.
@@ -37,6 +38,7 @@ from app.agents.agent_04.schemas import (
     ScoringConfig,
     decode_cv_base64,
 )
+from app.agents.agent_04.llm import generate_ai_summary
 from app.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -873,11 +875,18 @@ def build_narrative(
     return strengths, weaknesses, summary
 
 
+AI_ADVISORY_NOTICE = (
+    "AI-generated, advisory only; review before use. "
+    "Score, ranking and skill matching are computed by deterministic rules."
+)
+
+
 def evaluate_single_cv(
     candidate_id: str,
     cv: CVDocumentInput,
     job_description: JobDescriptionInput,
     scoring_config: ScoringConfig,
+    use_llm: bool = False,
 ) -> CandidateEvaluationReport:
     """Run the full deterministic screening pipeline for a single validated CV."""
     cv_text = extract_cv_text(cv)
@@ -913,7 +922,7 @@ def evaluate_single_cv(
     )
 
     label = cv.candidate_label or cv.cv_filename or candidate_id
-    return CandidateEvaluationReport(
+    report = CandidateEvaluationReport(
         candidate_id=candidate_id,
         candidate_label=label,
         candidate_info=candidate_info,
@@ -933,6 +942,27 @@ def evaluate_single_cv(
         summary=summary,
         kilo_gateway_used=False,
     )
+
+    if not use_llm:
+        return report
+
+    ai = generate_ai_summary(
+        cv_text=cv_text,
+        language=language,
+        job_title=job_description.title,
+        matched_skills=matched_req,
+        missing_skills=missing_req,
+        candidate_names=[candidate_info.name or ""],
+    )
+    update = {
+        "kilo_gateway_used": ai["kilo_gateway_used"],
+        "llm_status": ai["llm_status"],
+    }
+    if ai["llm_status"] == "used":
+        update["ai_summary"] = ai["ai_summary"]
+        update["ai_strengths"] = ai["ai_strengths"]
+        update["ai_advisory_notice"] = AI_ADVISORY_NOTICE
+    return report.model_copy(update=update)
 
 
 # ---------------------------------------------------------------------------
@@ -975,3 +1005,4 @@ TOOLS: list[dict[str, Any]] = [
 def list_tools() -> list[dict[str, Any]]:
     """Return declared Agent 04 tool definitions."""
     return list(TOOLS)
+    
