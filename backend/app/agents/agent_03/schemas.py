@@ -35,6 +35,22 @@ ComplaintChannel = Literal[
 ]
 ApprovalDecision = Literal["approved", "rejected"]
 LanguageCode = Literal["en", "ar", "mixed", "unknown"]
+LLMStatusLiteral = Literal[
+    "not_used",
+    "used",
+    "not_configured",
+    "unavailable",
+    "rate_limited",
+    "timeout",
+    "error",
+    "invalid_output",
+    "fallback",
+]
+
+AI_ADVISORY_NOTICE: str = (
+    "AI-generated, advisory only; review before use. "
+    "Classification, priority, routing, and lifecycle decisions remain deterministic and human-governed."
+)
 
 FORBIDDEN_APPROVER_IDS = frozenset(
     {
@@ -133,6 +149,13 @@ class Agent03Input(BaseModel):
     date: Optional[str] = Field(
         default=None,
         description="Optional complaint date in ISO-8601 format (e.g. 2026-12-05).",
+    )
+    use_llm: bool = Field(
+        default=False,
+        description=(
+            "Optional opt-in AI assist for neutral summary and draft reply "
+            "(submit action only; deterministic triage never depends on the LLM)."
+        ),
     )
 
     # --- Fields for action == "transition_status" or "record_approval" ---
@@ -299,6 +322,11 @@ class Agent03Output(BaseModel):
     language_detected: LanguageCode = "unknown"
     abusive_language_detected: bool = False
     analysis_source: str = "deterministic_rules"
+    kilo_gateway_used: bool = False
+    llm_status: LLMStatusLiteral = "not_used"
+    ai_summary: Optional[str] = None
+    ai_draft_reply: Optional[str] = None
+    ai_advisory_notice: Optional[str] = None
     message: str
     implemented: bool = False
 
