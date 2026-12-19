@@ -44,6 +44,21 @@ HUMAN_REVIEW_NOTICE: str = (
     "No candidate is automatically rejected; final decisions rest with a human reviewer."
 )
 
+# Minimum confidence for semantic/partial skill matches without mandatory review flag
+MIN_MATCH_CONFIDENCE_AUTO: float = 0.70
+
+LLMStatusLiteral = Literal[
+    "not_used",
+    "used",
+    "not_configured",
+    "unavailable",
+    "rate_limited",
+    "timeout",
+    "error",
+    "invalid_output",
+    "fallback",
+]
+
 
 def decode_cv_base64(encoded: str) -> bytes:
     """Decode strict base64 CV file content into raw bytes."""
@@ -401,6 +416,146 @@ class RecommendationDetail(BaseModel):
     note: str = HUMAN_REVIEW_NOTICE
 
 
+# ---------------------------------------------------------------------------
+# LLM structured extraction & semantic matching models (additive)
+# ---------------------------------------------------------------------------
+class EvidenceItem(BaseModel):
+    """CV quote supporting an extracted claim or skill match."""
+
+    claim: str = Field(..., min_length=1)
+    quote: str = Field(..., min_length=1)
+    verified: bool = False
+
+
+class LLMCandidateInfo(BaseModel):
+    """Candidate identity fields returned by LLM extraction (display only)."""
+
+    name: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+
+class ExtractedSkillItem(BaseModel):
+    """Extracted skill paired with verbatim CV evidence."""
+
+    skill: str = Field(..., min_length=1)
+    evidence: str = Field(..., min_length=1)
+    verified: bool = False
+
+
+class ExtractedEducationItem(BaseModel):
+    """Extracted education entry paired with CV evidence."""
+
+    degree: Optional[str] = None
+    institution: Optional[str] = None
+    field_of_study: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    evidence: str = Field(..., min_length=1)
+    verified: bool = False
+
+
+class ExtractedExperienceItem(BaseModel):
+    """Work/internship/project experience entry with explicit category."""
+
+    role_title: Optional[str] = None
+    organization: Optional[str] = None
+    kind: Literal["employment", "internship", "project", "freelance", "unknown"] = "unknown"
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    duration_months: Optional[int] = Field(default=None, ge=0, le=600)
+    evidence: str = Field(..., min_length=1)
+    verified: bool = False
+
+
+class ExtractedProjectItem(BaseModel):
+    """Extracted project entry paired with CV evidence."""
+
+    name: str = Field(..., min_length=1)
+    description: Optional[str] = None
+    technologies: list[str] = Field(default_factory=list)
+    evidence: str = Field(..., min_length=1)
+    verified: bool = False
+
+
+class ExtractedCertificationItem(BaseModel):
+    """Extracted certification entry paired with CV evidence."""
+
+    name: str = Field(..., min_length=1)
+    issuer: Optional[str] = None
+    date: Optional[str] = None
+    evidence: str = Field(..., min_length=1)
+    verified: bool = False
+
+
+class LLMCVExtraction(BaseModel):
+    """Structured information extracted from a CV with evidence citations."""
+
+    candidate_info: LLMCandidateInfo = Field(default_factory=LLMCandidateInfo)
+    skills: list[ExtractedSkillItem] = Field(default_factory=list)
+    education: list[ExtractedEducationItem] = Field(default_factory=list)
+    work_experience: list[ExtractedExperienceItem] = Field(default_factory=list)
+    projects: list[ExtractedProjectItem] = Field(default_factory=list)
+    certifications: list[ExtractedCertificationItem] = Field(default_factory=list)
+    reported_experience_years: Optional[float] = Field(default=None, ge=0.0, le=50.0)
+    experience_evidence: Optional[str] = None
+
+
+class SkillMatchDetail(BaseModel):
+    """Structured skill match comparing a JD requirement against the CV."""
+
+    required_skill: str = Field(..., min_length=1)
+    requirement_level: Literal["required", "nice_to_have"] = "required"
+    cv_skill: Optional[str] = None
+    match_type: Literal["exact", "semantic", "partial", "missing"]
+    evidence: Optional[str] = None
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    needs_review: bool = False
+    evidence_verified: bool = False
+    review_reason: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _validate_match_fields(self) -> "SkillMatchDetail":
+        if self.match_type == "missing":
+            self.cv_skill = None
+            return self
+
+        if not (self.cv_skill and self.cv_skill.strip()):
+            raise ValueError(
+                f"Accepted skill match '{self.required_skill}' ({self.match_type}) requires 'cv_skill'."
+            )
+        if not (self.evidence and self.evidence.strip()):
+            raise ValueError(
+                f"Accepted skill match '{self.required_skill}' ({self.match_type}) requires 'evidence'."
+            )
+        if self.confidence < MIN_MATCH_CONFIDENCE_AUTO:
+            self.needs_review = True
+        return self
+
+
+class LLMAnalysisPayload(BaseModel):
+    """Validated structured response expected from the Kilo Gateway LLM layer."""
+
+    extraction: LLMCVExtraction = Field(default_factory=LLMCVExtraction)
+    skill_matches: list[SkillMatchDetail] = Field(default_factory=list)
+    strengths: list[str] = Field(default_factory=list)
+    areas_for_review: list[str] = Field(default_factory=list)
+    suggested_interview_questions: list[str] = Field(default_factory=list)
+    summary_notes: Optional[str] = None
+
+
+class ExperienceAnalysis(BaseModel):
+    """Structured experience breakdown distinguishing employment, internships, and projects."""
+
+    estimated_years: Optional[float] = None
+    status: Literal["evaluated", "unknown"] = "unknown"
+    employment_roles_count: int = Field(default=0, ge=0)
+    internship_count: int = Field(default=0, ge=0)
+    project_count: int = Field(default=0, ge=0)
+    explanation: str = ""
+    evidence: list[str] = Field(default_factory=list)
+
+
 class CandidateEvaluationReport(BaseModel):
     """Full structured CV evaluation report for a single candidate."""
 
@@ -425,6 +580,15 @@ class CandidateEvaluationReport(BaseModel):
     weaknesses: list[str] = Field(default_factory=list)
     summary: str
     kilo_gateway_used: bool = False
+    # Additive LLM intelligence & evidence fields (backward-compatible defaults)
+    llm_status: LLMStatusLiteral = "not_configured"
+    structured_extraction: Optional[LLMCVExtraction] = None
+    skill_matches: list[SkillMatchDetail] = Field(default_factory=list)
+    semantic_matches: list[SkillMatchDetail] = Field(default_factory=list)
+    experience_analysis: Optional[ExperienceAnalysis] = None
+    evidence_from_cv: list[EvidenceItem] = Field(default_factory=list)
+    areas_for_review: list[str] = Field(default_factory=list)
+    suggested_interview_questions: list[str] = Field(default_factory=list)
 
 
 class RankedCandidateEntry(BaseModel):
