@@ -183,6 +183,8 @@ function createFreshState(lang) {
     nextCandId: 1,
     jobLevel: "",
     jobLevelEdited: false,
+    useAi: false,
+    aiRequested: false,
     job: {
       title: "",
       description: "",
@@ -573,6 +575,54 @@ export async function renderCvRolePage(outlet) {
     }
   }
 
+
+  function renderAiToggle() {
+    const box = el("input", {
+      id: "cv-use-ai",
+      type: "checkbox",
+      className: "cv-checkbox",
+      onChange: (ev) => {
+        state.useAi = ev.target.checked;
+      },
+    });
+    box.checked = state.useAi;
+    return el(
+      "div",
+      { className: "cv-field" },
+      el("label", { className: "cv-label", for: "cv-use-ai" }, box, " ", t("aiToggleLabel")),
+      el("div", { className: "cv-help" }, t("aiToggleHint"))
+    );
+  }
+
+  function renderAiSummaryBlock(report) {
+    if (report.llm_status === "used" && report.ai_summary) {
+      const strengths = report.ai_strengths || [];
+      return el(
+        "div",
+        { className: "cv-field" },
+        el("h3", { className: "cv-label" }, t("aiSummaryHeading")),
+        el("div", { className: "cv-help" }, report.ai_advisory_notice || t("aiAdvisoryLabel")),
+        el("p", {}, report.ai_summary),
+        strengths.length
+          ? el(
+              "div",
+              {},
+              el("h3", { className: "cv-label" }, t("aiStrengthsHeading")),
+              el(
+                "ul",
+                { className: "cv-bullet-list" },
+                strengths.map((s) => el("li", {}, s))
+              )
+            )
+          : null
+      );
+    }
+    if (state.aiRequested) {
+      return el("div", { className: "cv-field" }, el("div", { className: "cv-help" }, t("aiUnavailable")));
+    }
+    return null;
+  }
+
   function buildTaskInput() {
     const jd = {
       title: state.job.title.trim(),
@@ -599,7 +649,7 @@ export async function renderCvRolePage(outlet) {
       return entry;
     });
 
-    return {
+    const taskInput = {
       job_description: jd,
       scoring_config: {
         required_skills_weight: Number(state.weights.required_skills_weight),
@@ -609,6 +659,10 @@ export async function renderCvRolePage(outlet) {
       },
       cvs,
     };
+    if (state.useAi) {
+      taskInput.use_llm = true;
+    }
+    return taskInput;
   }
 
   async function submitScreening() {
@@ -637,6 +691,7 @@ export async function renderCvRolePage(outlet) {
     state.apiError = null;
     state.output = null;
     state.selectedCandidateId = null;
+    state.aiRequested = state.useAi;
     render();
 
     try {
@@ -1039,7 +1094,8 @@ export async function renderCvRolePage(outlet) {
             : null
         )
       ),
-      renderSkillsReviewBox()
+      renderSkillsReviewBox(),
+      renderAiToggle()
     );
 
     const weightsCard = el(
@@ -1574,6 +1630,7 @@ export async function renderCvRolePage(outlet) {
         el("h3", { className: "cv-label" }, t("summaryHeading")),
         el("p", {}, report.summary || "")
       ),
+      renderAiSummaryBlock(report),
       el(
         "div",
         { className: "cv-field" },
