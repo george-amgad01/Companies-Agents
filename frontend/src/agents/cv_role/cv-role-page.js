@@ -601,7 +601,7 @@ export async function renderCvRolePage(outlet) {
         "div",
         { className: "cv-field" },
         el("h3", { className: "cv-label" }, t("aiSummaryHeading")),
-        el("div", { className: "cv-help" }, report.ai_advisory_notice || t("aiAdvisoryLabel")),
+        el("div", { className: "cv-help" }, t("aiAdvisoryLabel")),
         el("p", {}, report.ai_summary),
         strengths.length
           ? el(

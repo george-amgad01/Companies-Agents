@@ -18,7 +18,13 @@ MAX_STRENGTH_CHARS = 200
 MAX_STRENGTHS = 3
 
 _EMAIL_RE = re.compile(r"[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+")
-_URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_URL_RE = re.compile(
+    r"(?:https?://|www\.)\S+|"
+    r"(?<![\w@.-])(?:[a-z0-9-]+\.)+"
+    r"(?:com|org|net|io|dev|co|me|ai|app|edu|gov|info|biz|uk|eg|sa|ae|de|fr|ca|au|in|gg|ly|be|tv|cc|xyz|tech|site|online|page|link)"
+    r"(?:\.[a-z]{2})?/\S*",
+    re.IGNORECASE,
+)
 _PHONE_RE = re.compile(r"(?<!\w)\+?\d[\d\s\-().]{6,}\d")
 _LONG_DIGITS_RE = re.compile(r"\d{7,}")
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)

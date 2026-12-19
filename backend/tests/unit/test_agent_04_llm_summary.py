@@ -91,6 +91,21 @@ def test_redact_cv_removes_contact_details_and_name():
     assert "Python" in cleaned
 
 
+def test_redact_cv_removes_bare_and_full_urls_but_keeps_skill_names():
+    cv = (
+        "Profiles: linkedin.com/in/x, github.com/x, https://x.com, www.x.com\n"
+        "Skills: Node.js, ASP.NET, Vue.js, Python\n"
+    )
+    cleaned = redact_cv(cv)
+    assert "linkedin.com/in/x" not in cleaned
+    assert "github.com/x" not in cleaned
+    assert "https://x.com" not in cleaned
+    assert "www.x.com" not in cleaned
+    assert "Node.js" in cleaned
+    assert "ASP.NET" in cleaned
+    assert "Vue.js" in cleaned
+
+
 def test_redact_cv_truncates_long_text():
     assert len(redact_cv("a" * 50000)) <= llm_module.MAX_INPUT_CHARS
 
