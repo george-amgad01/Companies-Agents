@@ -100,3 +100,26 @@ Deterministic Phase 1 — **implemented and tested** (`implementation_status = "
 
 ## 24. Pending Dependencies and Decisions
 Agent-type framework (`agent_type`), PostgreSQL repositories, platform auth/login, and Kilo Gateway approval/credentials if LLM assistance is later enabled.
+## Optional AI assist (`use_llm`)
+
+When `use_llm` is `true` on a `submit` request, the agent can add a neutral
+summary and a draft reply for the human reviewer through the Kilo Gateway.
+
+- **Opt-in:** `use_llm` defaults to `false`. Nothing is sent to the gateway otherwise.
+- **Advisory only:** category, priority, department, escalation and status are
+  always decided by deterministic rules. The LLM never changes them.
+- **Not stored:** the AI summary and draft are returned in the response only and
+  are not saved in the complaint record.
+- **Fallback:** if the gateway is not configured, times out, is rate limited or
+  returns unusable output, the response is the normal deterministic result and
+  `llm_status` explains why (`ai_summary` and `ai_draft_reply` are `null`).
+- **Output fields:** `llm_status`, `ai_summary`, `ai_draft_reply`,
+  `ai_advisory_notice`.
+
+### Privacy limits
+
+- Emails, phone numbers, links and the supplied `customer_name` are masked
+  before the text is sent, and the model output is masked again.
+- A name written inside the complaint text itself is **not** detected. Use
+  fake data only until platform authentication and a data-handling policy exist.
+- `customer_name` and `customer_contact` are never sent to the gateway.
