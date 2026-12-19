@@ -41,8 +41,10 @@ from app.agents.agent_03.schemas import (
 )
 from app.config.settings import get_settings
 from app.core.logging import get_logger
+from app.agents.agent_03.llm import generate_ai_assist
 
 logger = get_logger(__name__)
+
 
 # ---------------------------------------------------------------------------
 # Temporary in-memory complaint store
@@ -1158,7 +1160,19 @@ def submit_complaint(
         department,
         final_status,
     )
-    return _record_to_output(record, action="submit", message=summary_message)
+    result = _record_to_output(record, action="submit", message=summary_message)
+    if complaint.use_llm:
+        result.update(
+            generate_ai_assist(
+                subject=raw_subject,
+                message=raw_message,
+                category=category,
+                priority=priority,
+                language=language_detected,
+                customer_name=complaint.customer_name,
+            )
+        )
+    return result
 
 
 def transition_complaint_status(

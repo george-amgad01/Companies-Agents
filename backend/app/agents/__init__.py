@@ -36,19 +36,31 @@ def load_agent_implementations(force: bool = False) -> Dict[str, str]:
     Import caching alone is not enough: a module may already be in
     ``sys.modules`` while its ``BaseAgent`` subclass is no longer registered
     (for example after a registry reset in tests). Verify registration on
-    every call and re-execute only the missing modules so dispatch never
+    every call and re-execute only the *missing* modules so dispatch never
     silently falls back to an unimplemented placeholder.
+
+    A module whose class is already registered is never reloaded. Reloading an
+    already-imported module re-executes its class definition and replaces the
+    registered class object with a new one, which breaks object identity for
+    any code holding a reference to the original class (and makes behaviour
+    depend on test/import order). Only ``force=True`` re-executes every module.
     """
-    if _loaded and not force:
+    if force:
+        targets = list(AGENT_MODULES)
+    else:
         targets = [
             module_name
             for module_name in AGENT_MODULES
             if BaseAgent.get_registered(_agent_id_from_module(module_name)) is None
         ]
-        if not targets:
-            return dict(_loaded)
-    else:
-        targets = list(AGENT_MODULES)
+        # Keep the informational status map complete even when nothing needs
+        # (re)importing: every slot is accounted for as registered.
+        for module_name in AGENT_MODULES:
+            if module_name not in targets:
+                _loaded[module_name] = "registered"
+
+    if not targets:
+        return dict(_loaded)
 
     for module_name in targets:
         try:

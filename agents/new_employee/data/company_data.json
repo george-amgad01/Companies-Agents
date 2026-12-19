@@ -1,0 +1,1206 @@
+{
+ "company": {
+  "name": "Afaq Digital Solutions",
+  "domain": "example-co.com",
+  "work_hours": "9:00 AM to 5:00 PM, Sunday to Thursday",
+  "hq": "Cairo, Afaq Building, 4th floor for Analytics"
+ },
+ "current_user_id": "E-01",
+ "departed_predecessor_id": "E-03",
+ "teams": [
+  {
+   "id": "T-AN",
+   "name": "Analytics team",
+   "lead_id": "E-02",
+   "mission": "Turn company data into reports and insights that help Sales, Product and Management make decisions",
+   "channel": "#analytics",
+   "owns": "The monthly sales report, the Power BI dashboards and data requests"
+  },
+  {
+   "id": "T-DP",
+   "name": "Data Platform team",
+   "lead_id": "E-04",
+   "mission": "Build and run the data warehouse and the data pipelines that every team depends on",
+   "channel": "#data-platform",
+   "owns": "The data warehouse, its tables, data quality and read access"
+  },
+  {
+   "id": "T-ENG",
+   "name": "Software Engineering team",
+   "lead_id": "E-05",
+   "mission": "Build, ship and maintain the company products and the customer app with quality and security",
+   "channel": "#engineering",
+   "owns": "The Afaq customer app, the APIs and the production environments"
+  },
+  {
+   "id": "T-PRD",
+   "name": "Product team",
+   "lead_id": "E-06",
+   "mission": "Decide what we build and why, and connect customer needs to the roadmap",
+   "channel": "#product",
+   "owns": "The roadmap, the product requirements and the user experience"
+  },
+  {
+   "id": "T-SAL",
+   "name": "Sales team",
+   "lead_id": "E-07",
+   "mission": "Manage customer relationships and hit the revenue targets",
+   "channel": "#sales",
+   "owns": "Customers, quotes and sales reports"
+  },
+  {
+   "id": "T-HR",
+   "name": "Human Resources",
+   "lead_id": "E-08",
+   "mission": "Hiring, training, payroll, leave and work culture",
+   "channel": "#hr",
+   "owns": "Contracts, payroll, leave and the annual review"
+  },
+  {
+   "id": "T-IT",
+   "name": "IT",
+   "lead_id": "E-09",
+   "mission": "Provide devices, accounts, network and technical support for every employee",
+   "channel": "#it-help",
+   "owns": "Devices, passwords, the IT Portal and executing access"
+  },
+  {
+   "id": "T-SEC",
+   "name": "Information Security",
+   "lead_id": "E-10",
+   "mission": "Protect company and customer data and review sensitive access",
+   "channel": "#security",
+   "owns": "Security incidents, data classification and access reviews"
+  },
+  {
+   "id": "T-FIN",
+   "name": "Finance",
+   "lead_id": "E-11",
+   "mission": "Budgets, expenses, invoices and financial reports",
+   "channel": "#finance",
+   "owns": "Expenses, invoices and financial approvals"
+  },
+  {
+   "id": "T-FAC",
+   "name": "Facilities and Services",
+   "lead_id": "E-12",
+   "mission": "Set up the workplace, meeting rooms, safety and travel",
+   "channel": "#facilities",
+   "owns": "Meeting rooms, desks, travel and safety"
+  }
+ ],
+ "employees": [
+  {
+   "id": "E-01",
+   "name": "Layla Hassan",
+   "role_id": "R-DA",
+   "role": "Data Analyst",
+   "team_id": "T-AN",
+   "email": "layla.hassan@example-co.com",
+   "ext": "2102",
+   "manager_id": "E-02",
+   "status": "active",
+   "start_date": "2026-11-29",
+   "topics": "new employee"
+  },
+  {
+   "id": "E-02",
+   "name": "Mona El-Sherif",
+   "role_id": "R-MGR",
+   "role": "Analytics team manager",
+   "team_id": "T-AN",
+   "email": "mona.sharif@example-co.com",
+   "ext": "2101",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2021-03-01",
+   "topics": "priorities approvals performance review direct manager analytics reports"
+  },
+  {
+   "id": "E-03",
+   "name": "Omar Khaled",
+   "role_id": "R-DA",
+   "role": "Data Analyst (former)",
+   "team_id": "T-AN",
+   "email": "omar.khaled@example-co.com",
+   "ext": "",
+   "manager_id": "E-02",
+   "status": "left",
+   "left_date": "2026-09-30",
+   "topics": "former analyst"
+  },
+  {
+   "id": "E-04",
+   "name": "Karim Adel",
+   "role_id": "R-MGR",
+   "role": "Data Platform manager",
+   "team_id": "T-DP",
+   "email": "karim.adel@example-co.com",
+   "ext": "2105",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2020-06-15",
+   "topics": "data warehouse data pipelines discounts table SQL data quality Data Warehouse"
+  },
+  {
+   "id": "E-05",
+   "name": "Sameh Helmy",
+   "role_id": "R-MGR",
+   "role": "Software Engineering manager",
+   "team_id": "T-ENG",
+   "email": "sameh.helmy@example-co.com",
+   "ext": "2110",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2019-09-01",
+   "topics": "software engineering production release API"
+  },
+  {
+   "id": "E-06",
+   "name": "Rana El-Gamal",
+   "role_id": "R-MGR",
+   "role": "Product manager",
+   "team_id": "T-PRD",
+   "email": "rana.elgamal@example-co.com",
+   "ext": "2120",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2020-01-12",
+   "topics": "product roadmap requirements"
+  },
+  {
+   "id": "E-07",
+   "name": "Tarek Nabil",
+   "role_id": "R-MGR",
+   "role": "Sales manager",
+   "team_id": "T-SAL",
+   "email": "tarek.nabil@example-co.com",
+   "ext": "2401",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2018-04-01",
+   "topics": "sales customers monthly sales report beneficiary"
+  },
+  {
+   "id": "E-08",
+   "name": "Heba Samir",
+   "role_id": "R-MGR",
+   "role": "HR manager",
+   "team_id": "T-HR",
+   "email": "heba.samir@example-co.com",
+   "ext": "2201",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2019-02-10",
+   "topics": "salary payslip leave contracts human resources annual review insurance"
+  },
+  {
+   "id": "E-09",
+   "name": "Yasser Fouad",
+   "role_id": "R-MGR",
+   "role": "IT Help Desk manager",
+   "team_id": "T-IT",
+   "email": "yasser.fouad@example-co.com",
+   "ext": "2301",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2018-08-20",
+   "topics": "devices laptop password VPN access execution technical support IT Portal"
+  },
+  {
+   "id": "E-10",
+   "name": "Dina Ramzy",
+   "role_id": "R-MGR",
+   "role": "Information Security manager",
+   "team_id": "T-SEC",
+   "email": "dina.ramzy@example-co.com",
+   "ext": "2310",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2021-05-05",
+   "topics": "information security security incidents sensitive data PII data classification"
+  },
+  {
+   "id": "E-11",
+   "name": "Nadia Youssef",
+   "role_id": "R-MGR",
+   "role": "Finance manager",
+   "team_id": "T-FIN",
+   "email": "nadia.youssef@example-co.com",
+   "ext": "2501",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2019-11-03",
+   "topics": "expenses invoices budget finance advance"
+  },
+  {
+   "id": "E-12",
+   "name": "Adel Mansour",
+   "role_id": "R-MGR",
+   "role": "Facilities and Services manager",
+   "team_id": "T-FAC",
+   "email": "adel.mansour@example-co.com",
+   "ext": "2601",
+   "manager_id": "E-00",
+   "status": "active",
+   "start_date": "2017-07-09",
+   "topics": "facilities meeting rooms desks travel safety access card"
+  },
+  {
+   "id": "E-13",
+   "name": "Aya Mostafa",
+   "role_id": "R-SDA",
+   "role": "Senior Data Analyst",
+   "team_id": "T-AN",
+   "email": "aya.mostafa@example-co.com",
+   "ext": "2103",
+   "manager_id": "E-02",
+   "status": "active",
+   "start_date": "2022-02-01",
+   "topics": "team buddy Power BI dashboards monthly report walkthrough support for new joiners"
+  },
+  {
+   "id": "E-14",
+   "name": "Mahmoud El-Gendy",
+   "role_id": "R-DE",
+   "role": "Data Engineer",
+   "team_id": "T-DP",
+   "email": "mahmoud.elgendy@example-co.com",
+   "ext": "2106",
+   "manager_id": "E-04",
+   "status": "active",
+   "start_date": "2023-01-15",
+   "topics": "data pipelines ETL job scheduling"
+  },
+  {
+   "id": "E-15",
+   "name": "Salma Abdallah",
+   "role_id": "R-SWE",
+   "role": "Software Engineer",
+   "team_id": "T-ENG",
+   "email": "salma.abdallah@example-co.com",
+   "ext": "2111",
+   "manager_id": "E-05",
+   "status": "active",
+   "start_date": "2022-09-01",
+   "topics": "customer app code review"
+  },
+  {
+   "id": "E-16",
+   "name": "Ahmed Farouk",
+   "role_id": "R-AM",
+   "role": "Sales Account Manager",
+   "team_id": "T-SAL",
+   "email": "ahmed.farouk@example-co.com",
+   "ext": "2402",
+   "manager_id": "E-07",
+   "status": "active",
+   "start_date": "2021-10-01",
+   "topics": "sales customers sales data requests customer churn"
+  },
+  {
+   "id": "E-17",
+   "name": "Noura Ibrahim",
+   "role_id": "R-PD",
+   "role": "Project Manager",
+   "team_id": "T-PRD",
+   "email": "noura.ibrahim@example-co.com",
+   "ext": "2121",
+   "manager_id": "E-06",
+   "status": "active",
+   "start_date": "2022-05-10",
+   "topics": "project management project tracking PMO"
+  },
+  {
+   "id": "E-18",
+   "name": "Marwan Saad",
+   "role_id": "R-HRG",
+   "role": "HR Specialist",
+   "team_id": "T-HR",
+   "email": "marwan.saad@example-co.com",
+   "ext": "2202",
+   "manager_id": "E-08",
+   "status": "active",
+   "start_date": "2023-03-01",
+   "topics": "hiring training new employee onboarding courses"
+  },
+  {
+   "id": "E-19",
+   "name": "Youssef Reda",
+   "role_id": "R-SEC",
+   "role": "Information Security Engineer",
+   "team_id": "T-SEC",
+   "email": "youssef.reda@example-co.com",
+   "ext": "2311",
+   "manager_id": "E-10",
+   "status": "active",
+   "start_date": "2022-11-20",
+   "topics": "access review security"
+  },
+  {
+   "id": "E-20",
+   "name": "Hany Kamal",
+   "role_id": "R-ACC",
+   "role": "Accountant",
+   "team_id": "T-FIN",
+   "email": "hany.kamal@example-co.com",
+   "ext": "2502",
+   "manager_id": "E-11",
+   "status": "active",
+   "start_date": "2020-08-01",
+   "topics": "expense reports receipts"
+  },
+  {
+   "id": "E-21",
+   "name": "Dalia Fathy",
+   "role_id": "R-PD",
+   "role": "Product Designer",
+   "team_id": "T-PRD",
+   "email": "dalia.fathy@example-co.com",
+   "ext": "2122",
+   "manager_id": "E-06",
+   "status": "active",
+   "start_date": "2023-07-01",
+   "topics": "user experience design"
+  },
+  {
+   "id": "E-22",
+   "name": "Khaled Badr",
+   "role_id": "R-SWE",
+   "role": "Software Engineer (former)",
+   "team_id": "T-ENG",
+   "email": "khaled.badr@example-co.com",
+   "ext": "",
+   "manager_id": "E-05",
+   "status": "left",
+   "left_date": "2026-06-30",
+   "topics": "former engineer"
+  },
+  {
+   "id": "E-00",
+   "name": "Salma El-Hakim",
+   "role": "Chief Executive Officer",
+   "role_id": "CEO",
+   "team_id": "",
+   "email": "ceo@example-co.com",
+   "ext": "2001",
+   "manager_id": "",
+   "status": "active",
+   "topics": "senior management"
+  }
+ ],
+ "roles": [
+  {
+   "id": "R-DA",
+   "title": "Data Analyst",
+   "team_id": "T-AN",
+   "purpose": "Turns raw data into reports and dashboards that help teams make decisions",
+   "responsibilities": [
+    "Prepare the monthly sales report",
+    "Update Power BI dashboards weekly",
+    "Answer data requests from Sales and Product",
+    "Document queries and the sources of the numbers"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "manager",
+    "S-PBI": "manager",
+    "S-GIT": "manager",
+    "S-CRM": "manager",
+    "S-PII": "manager_security",
+    "S-PROD": "forbidden",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-SDA",
+   "title": "Senior Data Analyst",
+   "team_id": "T-AN",
+   "purpose": "Leads the most complex analysis and supports more junior analysts",
+   "responsibilities": [
+    "Review analysts reports",
+    "Build analytical models such as the customer churn analysis",
+    "Train new analysts"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "manager",
+    "S-PBI": "manager",
+    "S-GIT": "manager",
+    "S-CRM": "manager",
+    "S-PII": "manager_security",
+    "S-PROD": "forbidden",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-DE",
+   "title": "Data Engineer",
+   "team_id": "T-DP",
+   "purpose": "Builds the data pipelines and keeps the quality of the warehouse high",
+   "responsibilities": [
+    "Develop ETL pipelines",
+    "Monitor the tables and their quality",
+    "Support analysts with queries"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "manager",
+    "S-PBI": "manager",
+    "S-GIT": "manager",
+    "S-CRM": "forbidden",
+    "S-PII": "manager_security",
+    "S-PROD": "manager_security",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-SWE",
+   "title": "Software Engineer",
+   "team_id": "T-ENG",
+   "purpose": "Builds and maintains the company applications",
+   "responsibilities": [
+    "Develop features",
+    "Review code",
+    "Fix bugs and support releases"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "forbidden",
+    "S-PBI": "forbidden",
+    "S-GIT": "auto",
+    "S-CRM": "forbidden",
+    "S-PII": "forbidden",
+    "S-PROD": "manager_security",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-PD",
+   "title": "Project Manager and Product Designer",
+   "team_id": "T-PRD",
+   "purpose": "Coordinates projects and designs the user experience",
+   "responsibilities": [
+    "Track milestones and risks",
+    "Write requirements",
+    "Organise project meetings"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "forbidden",
+    "S-PBI": "manager",
+    "S-GIT": "forbidden",
+    "S-CRM": "manager",
+    "S-PII": "forbidden",
+    "S-PROD": "forbidden",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-AM",
+   "title": "Sales Account Manager",
+   "team_id": "T-SAL",
+   "purpose": "Manages customer relationships and raises data requests to Analytics",
+   "responsibilities": [
+    "Manage customers",
+    "Prepare quotes",
+    "Raise data requests"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "forbidden",
+    "S-PBI": "manager",
+    "S-GIT": "forbidden",
+    "S-CRM": "auto",
+    "S-PII": "forbidden",
+    "S-PROD": "forbidden",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-HRG",
+   "title": "HR Specialist",
+   "team_id": "T-HR",
+   "purpose": "Runs hiring, training and new-employee onboarding",
+   "responsibilities": [
+    "Organise introductory sessions",
+    "Manage courses",
+    "Keep employee files up to date"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "forbidden",
+    "S-PBI": "forbidden",
+    "S-GIT": "forbidden",
+    "S-CRM": "forbidden",
+    "S-PII": "forbidden",
+    "S-PROD": "forbidden",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-ITS",
+   "title": "IT Support Specialist",
+   "team_id": "T-IT",
+   "purpose": "Supports devices and accounts",
+   "responsibilities": [
+    "Answer tickets",
+    "Prepare devices",
+    "Execute approved access"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "forbidden",
+    "S-PBI": "forbidden",
+    "S-GIT": "forbidden",
+    "S-CRM": "forbidden",
+    "S-PII": "forbidden",
+    "S-PROD": "forbidden",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-SEC",
+   "title": "Information Security Engineer",
+   "team_id": "T-SEC",
+   "purpose": "Reviews access and investigates incidents",
+   "responsibilities": [
+    "Review access",
+    "Investigate incidents",
+    "Security awareness"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "manager",
+    "S-PBI": "forbidden",
+    "S-GIT": "manager",
+    "S-CRM": "forbidden",
+    "S-PII": "manager",
+    "S-PROD": "manager",
+    "S-ERP": "forbidden"
+   }
+  },
+  {
+   "id": "R-ACC",
+   "title": "Accountant",
+   "team_id": "T-FIN",
+   "purpose": "Reviews expenses and invoices",
+   "responsibilities": [
+    "Review expenses",
+    "Prepare financial reports",
+    "Track invoices"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "forbidden",
+    "S-PBI": "manager",
+    "S-GIT": "forbidden",
+    "S-CRM": "forbidden",
+    "S-PII": "forbidden",
+    "S-PROD": "forbidden",
+    "S-ERP": "manager"
+   }
+  },
+  {
+   "id": "R-MGR",
+   "title": "Team manager",
+   "team_id": "",
+   "purpose": "Leads the team and approves the requests of its members",
+   "responsibilities": [
+    "Approve access and leave",
+    "Set priorities",
+    "Review performance"
+   ],
+   "access": {
+    "S-MAIL": "auto",
+    "S-TEAMS": "auto",
+    "S-WIKI": "auto",
+    "S-VPN": "auto",
+    "S-ITP": "auto",
+    "S-HRIS": "auto",
+    "S-DWH": "manager",
+    "S-PBI": "manager",
+    "S-GIT": "manager",
+    "S-CRM": "manager",
+    "S-PII": "manager_security",
+    "S-PROD": "manager_security",
+    "S-ERP": "forbidden"
+   }
+  }
+ ],
+ "systems": [
+  {
+   "id": "S-MAIL",
+   "name": "Email and calendar (Outlook)",
+   "aliases": [
+    "email",
+    "outlook",
+    "calendar",
+    "mail"
+   ],
+   "owner_id": "E-09",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-TEAMS",
+   "name": "Microsoft Teams",
+   "aliases": [
+    "teams",
+    "microsoft teams"
+   ],
+   "owner_id": "E-09",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-WIKI",
+   "name": "Company wiki (Confluence)",
+   "aliases": [
+    "confluence",
+    "wiki"
+   ],
+   "owner_id": "E-09",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-VPN",
+   "name": "VPN network",
+   "aliases": [
+    "vpn",
+    "virtual private network"
+   ],
+   "owner_id": "E-09",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-ITP",
+   "name": "IT service portal (IT Portal)",
+   "aliases": [
+    "it portal",
+    "it service portal",
+    "service portal"
+   ],
+   "owner_id": "E-09",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-HRIS",
+   "name": "HR system (HRIS)",
+   "aliases": [
+    "hris",
+    "hr system"
+   ],
+   "owner_id": "E-08",
+   "sensitivity": "Confidential"
+  },
+  {
+   "id": "S-DWH",
+   "name": "Data Warehouse",
+   "aliases": [
+    "data warehouse",
+    "warehouse",
+    "dwh"
+   ],
+   "owner_id": "E-04",
+   "sensitivity": "Confidential"
+  },
+  {
+   "id": "S-PBI",
+   "name": "Power BI workspace",
+   "aliases": [
+    "power bi",
+    "powerbi",
+    "power-bi"
+   ],
+   "owner_id": "E-02",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-GIT",
+   "name": "GitLab repository for analytics reports",
+   "aliases": [
+    "gitlab",
+    "git"
+   ],
+   "owner_id": "E-05",
+   "sensitivity": "Internal"
+  },
+  {
+   "id": "S-CRM",
+   "name": "Customer management system (CRM)",
+   "aliases": [
+    "crm",
+    "customer system"
+   ],
+   "owner_id": "E-07",
+   "sensitivity": "Confidential"
+  },
+  {
+   "id": "S-PII",
+   "name": "Sensitive customer data (PII)",
+   "aliases": [
+    "pii",
+    "sensitive customer data",
+    "personal data"
+   ],
+   "owner_id": "E-10",
+   "sensitivity": "Highly Confidential"
+  },
+  {
+   "id": "S-PROD",
+   "name": "Production databases",
+   "aliases": [
+    "production",
+    "prod",
+    "production database",
+    "production databases"
+   ],
+   "owner_id": "E-05",
+   "sensitivity": "Highly Confidential"
+  },
+  {
+   "id": "S-ERP",
+   "name": "Financial system (ERP)",
+   "aliases": [
+    "erp",
+    "financial system"
+   ],
+   "owner_id": "E-11",
+   "sensitivity": "Confidential"
+  }
+ ],
+ "projects": [
+  {
+   "id": "P-01",
+   "name": "Automated monthly sales report",
+   "team_id": "T-AN",
+   "lead_id": "E-02",
+   "status": "Active",
+   "stakeholder_id": "E-07",
+   "members": [
+    "E-01",
+    "E-13",
+    "E-14"
+   ],
+   "description": "A monthly report that brings together revenue, discounts and account performance and reaches the Sales manager on the fifth day of every month after the manager approves it. It used to be partly prepared by hand by the previous data analyst and is being automated step by step.",
+   "milestones": [
+    {
+     "title": "Approve the new report template",
+     "due": "2026-12-15"
+    },
+    {
+     "title": "Automate the discounts table",
+     "due": "2027-01-31"
+    },
+    {
+     "title": "Run automated scheduling",
+     "due": "2027-02-28"
+    }
+   ],
+   "risks": [
+    "No confirmed owner for the scheduling task",
+    "The discounts table queries are undocumented"
+   ]
+  },
+  {
+   "id": "P-02",
+   "name": "Sales Power BI dashboard",
+   "team_id": "T-AN",
+   "lead_id": "E-02",
+   "status": "Active",
+   "stakeholder_id": "E-07",
+   "members": [
+    "E-01",
+    "E-13"
+   ],
+   "description": "A weekly dashboard to follow sales by region and product. Its data refreshes every week and the Sales team relies on it in the Sunday meeting.",
+   "milestones": [
+    {
+     "title": "Fix the discounts table refresh",
+     "due": "2026-12-20"
+    },
+    {
+     "title": "Add a profit margin metric",
+     "due": "2027-01-25"
+    }
+   ],
+   "risks": [
+    "Intermittent failure in the discounts table refresh"
+   ]
+  },
+  {
+   "id": "P-03",
+   "name": "Customer churn analysis",
+   "team_id": "T-AN",
+   "lead_id": "E-02",
+   "status": "On hold",
+   "stakeholder_id": "E-16",
+   "members": [
+    "E-01"
+   ],
+   "description": "An analysis of why customers leave over the last 12 months. Work stopped two weeks ago because the Sales team did not answer clarifying questions about the definition of a churned customer.",
+   "milestones": [
+    {
+     "title": "Agree the churned-customer definition with Sales",
+     "due": "2026-12-10"
+    },
+    {
+     "title": "Deliver the first results",
+     "due": "2027-01-15"
+    }
+   ],
+   "risks": [
+    "Waiting for a reply from Sales",
+    "Cancellation data is incomplete before 2025"
+   ]
+  },
+  {
+   "id": "P-04",
+   "name": "Data warehouse migration to the cloud",
+   "team_id": "T-DP",
+   "lead_id": "E-04",
+   "status": "Active",
+   "stakeholder_id": "E-02",
+   "members": [
+    "E-14"
+   ],
+   "description": "Moving the warehouse from on-premise servers to a cloud platform to improve performance and cost. Reading from the old warehouse continues until phase two is complete.",
+   "milestones": [
+    {
+     "title": "Phase 1: move the sales tables",
+     "due": "2026-12-31"
+    },
+    {
+     "title": "Phase 2: move the remaining tables",
+     "due": "2027-03-31"
+    },
+    {
+     "title": "Shut down the old warehouse",
+     "due": "2027-05-15"
+    }
+   ],
+   "risks": [
+    "Table addresses change during the migration",
+    "Read access must be re-approved"
+   ]
+  },
+  {
+   "id": "P-05",
+   "name": "Afaq customer app release 3",
+   "team_id": "T-ENG",
+   "lead_id": "E-05",
+   "status": "Active",
+   "stakeholder_id": "E-06",
+   "members": [
+    "E-15",
+    "E-21"
+   ],
+   "description": "A redesign of the customer app with a faster interface and a new payment gateway.",
+   "milestones": [
+    {
+     "title": "Feature freeze",
+     "due": "2027-01-10"
+    },
+    {
+     "title": "Acceptance testing",
+     "due": "2027-02-15"
+    },
+    {
+     "title": "Launch",
+     "due": "2027-03-10"
+    }
+   ],
+   "risks": [
+    "Payment gateway integration is late"
+   ]
+  },
+  {
+   "id": "P-06",
+   "name": "Single sign-on (SSO)",
+   "team_id": "T-IT",
+   "lead_id": "E-09",
+   "status": "Active",
+   "stakeholder_id": "E-10",
+   "members": [
+    "E-19"
+   ],
+   "description": "Connecting every company system to one account with mandatory MFA to reduce the number of separate passwords.",
+   "milestones": [
+    {
+     "title": "Connect Teams and Confluence",
+     "due": "2026-12-12"
+    },
+    {
+     "title": "Connect Power BI and GitLab",
+     "due": "2027-01-20"
+    }
+   ],
+   "risks": [
+    "The identity provider is late"
+   ]
+  },
+  {
+   "id": "P-07",
+   "name": "New HR system",
+   "team_id": "T-HR",
+   "lead_id": "E-08",
+   "status": "Planning",
+   "stakeholder_id": "E-11",
+   "members": [
+    "E-18",
+    "E-20"
+   ],
+   "description": "Replacing the current leave and payroll system with one unified system.",
+   "milestones": [
+    {
+     "title": "Choose the vendor",
+     "due": "2027-01-31"
+    },
+    {
+     "title": "Pilot with two teams",
+     "due": "2027-04-30"
+    }
+   ],
+   "risks": [
+    "The budget is not finally approved"
+   ]
+  },
+  {
+   "id": "P-08",
+   "name": "Customer experience improvement program",
+   "team_id": "T-PRD",
+   "lead_id": "E-06",
+   "status": "Active",
+   "stakeholder_id": "E-07",
+   "members": [
+    "E-17",
+    "E-21",
+    "E-16"
+   ],
+   "description": "Collecting customer feedback and turning it into improvements to the product and after-sales service.",
+   "milestones": [
+    {
+     "title": "Q1 survey",
+     "due": "2027-01-31"
+    },
+    {
+     "title": "Recommendations report",
+     "due": "2027-03-01"
+    }
+   ],
+   "risks": [
+    "Low survey response rate"
+   ]
+  }
+ ],
+ "handover_tasks": [
+  {
+   "id": "TSK-01",
+   "title": "Prepare the monthly sales report",
+   "due": "Every month on day 5",
+   "status": "In progress",
+   "contact_id": "E-07",
+   "notes": "It is sent to Tarek Nabil after Mona El-Sherif approves it.",
+   "project_id": "P-01",
+   "previous_owner_id": "E-03"
+  },
+  {
+   "id": "TSK-02",
+   "title": "Update the Sales Power BI dashboard weekly",
+   "due": "Every week",
+   "status": "In progress",
+   "contact_id": "E-07",
+   "notes": "There is a known problem with the discounts table refresh.",
+   "project_id": "P-02",
+   "previous_owner_id": "E-03"
+  },
+  {
+   "id": "TSK-03",
+   "title": "Follow up the customer churn analysis data request",
+   "due": "2026-12-10",
+   "status": "On hold",
+   "contact_id": "E-16",
+   "notes": "Waiting for a reply from Ahmed Farouk in the Sales team for two weeks.",
+   "project_id": "P-03",
+   "previous_owner_id": "E-03"
+  },
+  {
+   "id": "TSK-04",
+   "title": "Document the discounts table queries",
+   "due": "Not set",
+   "status": "Not started",
+   "contact_id": "E-04",
+   "notes": "No document exists; ask Karim Adel about the calculation logic.",
+   "project_id": "P-01",
+   "previous_owner_id": "E-03"
+  },
+  {
+   "id": "TSK-05",
+   "title": "Confirm the owner of the monthly report scheduling",
+   "due": "Not set",
+   "status": "Uncertain",
+   "contact_id": "E-02",
+   "notes": "Nobody knows who owns it after Omar Khaled left; ask Mona El-Sherif.",
+   "project_id": "P-01",
+   "previous_owner_id": "E-03"
+  },
+  {
+   "id": "TSK-06",
+   "title": "Request the new analyst own access",
+   "due": "Day 3",
+   "status": "Waiting on employee",
+   "contact_id": "E-02",
+   "notes": "Omar Khaled accounts are closed and do not transfer; request the data warehouse, Power BI and GitLab through the IT Portal.",
+   "project_id": "P-01",
+   "previous_owner_id": "E-03"
+  }
+ ],
+ "onboarding_checklist": [
+  {
+   "id": "C-01",
+   "day": 1,
+   "title": "Collect the laptop and the temporary account from IT support",
+   "owner_id": "E-09",
+   "requires_human": false
+  },
+  {
+   "id": "C-02",
+   "day": 1,
+   "title": "Enable MFA on your phone and install the VPN",
+   "owner_id": "E-09",
+   "requires_human": false
+  },
+  {
+   "id": "C-03",
+   "day": 1,
+   "title": "Introductory session with your direct manager at 11:00",
+   "owner_id": "E-02",
+   "requires_human": false
+  },
+  {
+   "id": "C-04",
+   "day": 1,
+   "title": "Sign the contract and the company policies in the HR system",
+   "owner_id": "E-08",
+   "requires_human": false
+  },
+  {
+   "id": "C-05",
+   "day": 2,
+   "title": "Read the employee handbook, the access policy and the information security policy",
+   "owner_id": "E-18",
+   "requires_human": false
+  },
+  {
+   "id": "C-06",
+   "day": 2,
+   "title": "Get to know the analytics wiki and the team folder on OneDrive",
+   "owner_id": "E-13",
+   "requires_human": false
+  },
+  {
+   "id": "C-07",
+   "day": 3,
+   "title": "Send the access requests (data warehouse, Power BI, GitLab) through the IT Portal after your manager approves",
+   "owner_id": "E-02",
+   "requires_human": true
+  },
+  {
+   "id": "C-08",
+   "day": 3,
+   "title": "Session with Aya Mostafa to walk through the monthly report",
+   "owner_id": "E-13",
+   "requires_human": false
+  },
+  {
+   "id": "C-09",
+   "day": 4,
+   "title": "Review the role handover note and the pending tasks",
+   "owner_id": "E-02",
+   "requires_human": false
+  },
+  {
+   "id": "C-10",
+   "day": 4,
+   "title": "Session with Karim Adel to understand the discounts table",
+   "owner_id": "E-04",
+   "requires_human": false
+  },
+  {
+   "id": "C-11",
+   "day": 5,
+   "title": "First-week review meeting and agree the priorities for the first 30 days",
+   "owner_id": "E-02",
+   "requires_human": true
+  },
+  {
+   "id": "C-12",
+   "day": 10,
+   "title": "Run the monthly sales report once under Aya Mostafa supervision",
+   "owner_id": "E-13",
+   "requires_human": false
+  },
+  {
+   "id": "C-13",
+   "day": 30,
+   "title": "End-of-first-month review with your manager",
+   "owner_id": "E-02",
+   "requires_human": true
+  }
+ ],
+ "access_level_labels": {
+  "auto": "Granted automatically",
+  "manager": "Manager approval required",
+  "manager_security": "Manager and Information Security approval required",
+  "forbidden": "Forbidden for this role"
+ }
+}

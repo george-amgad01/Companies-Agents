@@ -1,0 +1,7 @@
+# Agent core (CLI) runs on Python stdlib.
+# Web UI (FastAPI backend) dependencies:
+fastapi>=0.110
+uvicorn>=0.27
+
+# Optional: run tests with pytest
+# pytest>=7
