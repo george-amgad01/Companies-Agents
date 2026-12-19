@@ -194,8 +194,8 @@ export async function renderCustomerComplaintsPage(outlet) {
       fb.kind === "error"
         ? "cc-banner cc-banner--error"
         : fb.kind === "success"
-        ? "cc-banner cc-banner--success"
-        : "cc-banner";
+          ? "cc-banner cc-banner--success"
+          : "cc-banner";
 
     const children = [
       el("div", { className: "cc-banner-title", text: fb.title }),
@@ -346,6 +346,16 @@ export async function renderCustomerComplaintsPage(outlet) {
       className: "cc-field-error",
       attrs: { "aria-live": "polite" },
     });
+    const llmCheckbox = el("input", {
+      id: "cc-use-llm",
+      type: "checkbox",
+      attrs: { name: "use_llm" },
+    });
+    const llmLabel = el("label", {
+      className: "cc-checkbox-label",
+      attrs: { for: "cc-use-llm" },
+      text: "Use AI assist (summary and draft reply, advisory only)",
+    });
 
     const submitBtn = el("button", {
       type: "submit",
@@ -432,6 +442,7 @@ export async function renderCustomerComplaintsPage(outlet) {
         payload.customer_contact = contactInput.value.trim();
       }
       if (dateInput.value.trim()) payload.date = dateInput.value.trim();
+      if (llmCheckbox.checked) payload.use_llm = true;
 
       state.busy = true;
       state.feedbackBanner = null;
@@ -537,6 +548,7 @@ export async function renderCustomerComplaintsPage(outlet) {
           contactError,
         ]),
       ]),
+      el("div", { className: "cc-field" }, [llmCheckbox, llmLabel]),
       el("div", {}, [submitBtn]),
     ]);
 
@@ -660,12 +672,24 @@ export async function renderCustomerComplaintsPage(outlet) {
       el("strong", { text: t.fieldSuggestedAction }),
       el("span", { text: selected.suggested_next_action || "" }),
     ]);
+    let aiBox = null;
+    if (selected.llm_status === "used" && selected.ai_summary) {
+      aiBox = el("div", { className: "cc-notice-inline" }, [
+        el("strong", { text: "AI summary" }),
+        el("span", { text: selected.ai_summary }),
+        el("strong", { text: "AI draft reply" }),
+        el("span", { text: selected.ai_draft_reply || "" }),
+        el("em", { text: selected.ai_advisory_notice || "" }),
+      ]);
+    }
 
     const contentNodes = [
       el("h2", { className: "cc-panel-title", text: t.resultTitle }),
       kvGrid,
       nextActionBox,
     ];
+    if (aiBox) contentNodes.push(aiBox);
+
 
     if (selected.approval_record) {
       const rec = selected.approval_record;
