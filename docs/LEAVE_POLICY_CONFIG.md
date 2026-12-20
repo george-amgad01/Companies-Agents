@@ -1,61 +1,65 @@
 # Agent 02 — Leave Policy & Configuration Reference
 
-This file describes **how to configure** Agent 02. It deliberately contains **no
-company entitlement numbers**. Every operative value must be approved by HR/Legal
-and entered by an authorized admin — never hard-coded in source.
+Updated 2026-12-20. This document describes **how to configure** Agent 02.
+It contains **no company entitlement numbers**.
 
-## 1. Where configuration lives
+## 1. Configuration sources
 
-| Layer | Location | Who |
+| Concern | Location | Owner |
 |---|---|---|
-| Schema | `backend/app/models/leave.py`, Alembic migration `25310052880e_initial_leave_domain.py` | engineering |
-| Business rules | `leave_policies` table (effective-dated; see `policy.py`) | HR (via `/api/agents/leave/policies` or seeding script) |
-| Conflict weights | conflict weights table (see `conflict.py`) | HR |
-| Autonomy mode & kill switch | `leave_system_config` / service config | platform admin |
-| SMTP / DB / Gateway | environment variables (see below) | platform admin |
+| Schema | `app/models/leave.py`, migrations `25310052880e` + `9f4b2a1c7d30` | engineering |
+| Leave types & policies | `leave_types`, `leave_policy_versions` (effective-dated, `approved` flag) | HR |
+| Coverage rules | `leave_coverage_rules` (effective-dated, `approved` flag) | HR / ops |
+| Conflict weights | `leave_conflict_settings` (versioned, `approved` flag) | HR |
+| Autonomy mode / kill switch | `leave_runtime_config` via `POST /api/agents/leave/autonomy/toggle` | HR admin + independent approver |
+| Secrets / endpoints | process env or gitignored local env file (`APP_ENV_FILE` may point at one) | platform |
 
-## 2. Environment variables (backend)
+## 2. Production environment variables
 
-| Variable | Purpose | Default / example |
-|---|---|---|
-| `DATABASE_URL` | SQLAlchemy URL for Postgres in prod | `postgresql+psycopg2://…` |
-| `LEAVE_DATABASE_URL` | Optional dedicated leave DB | falls back to `DATABASE_URL` |
-| `AUTH_MODE` | `development` or `production` | must be `production` outside local dev |
-| `SECRET_KEY` | HMAC signing for tokens / Flask sessions | set in prod |
-| `PSEUDO_ACTOR_SECRET` | Signs agent-internal tokens | set in prod |
-| `LEAVE_DEFAULT_POLICY_ID` | Policy row to use if request doesn't pin one | optional |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | Outbox delivery | required for email |
-| `KILO_GATEWAY_*` | LLM gateway for conflict explanation (optional) | see platform docs |
+| Variable | Purpose |
+|---|---|
+| `AUTH_MODE` | `production` for deployments (dev headers rejected) |
+| `AUTH_JWKS_URL` | JWKS endpoint for asymmetric verification (recommended) |
+| `AUTH_ISSUER`, `AUTH_AUDIENCE`, `AUTH_ALGORITHMS` | Token claim validation (e.g. `RS256`) |
+| `AUTH_JWT_SECRET` | HS256 secret alternative when JWKS is not used |
+| `AUTH_CLOCK_SKEW_SECONDS` | exp/nbf tolerance (default 30) |
+| `KILO_GATEWAY_BASE_URL`, `KILO_GATEWAY_API_KEY`, `KILO_GATEWAY_MODEL` | Exclusive LLM gateway |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_PASSWORD` | Outbox delivery |
+| `LEAVE_AGENT_DATABASE_URL` | Optional dedicated DB; otherwise `DATABASE_URL` |
+| `LEAVE_OUTBOX_INTERVAL_SECONDS` | Worker poll interval (default 30) |
 
-Local development uses `AUTH_MODE=development` with `X-Dev-*` headers. **Never set
-this in production.**
+Production startup fails closed if `AUTH_MODE=production` and neither
+`AUTH_JWKS_URL` nor `AUTH_JWT_SECRET` is configured.
 
-## 3. Policy model (all fields effective-dated)
+## 3. Policy resolution and fail-closed rule
 
-`leave_policies(policy_key, leave_type, max_days_per_year, max_carryover_days,
-min_service_days, notice_days, carryover_enabled, accrual_rule, effective_from,
-effective_to, approved_by, approved_at)`.
+`PolicyEngine` picks the policy for `(type, date)` where `approved = true` and
+`effective_from <= date` (respecting `effective_to`). No approved policy →
+`configuration_required` → human review. Expired policies are never treated as
+current. Every decision records the exact `policy_version_id` used; changing a
+policy never rewrites historical decisions.
 
-Resolution rule (`policy.py`): given `(employee, leave_type, on_date)` pick the
-row whose window covers `on_date` and whose `approved_at IS NOT NULL`. If none,
-the request is **not approved** and routes to `HUMAN_REVIEW` — fail-closed.
+## 4. Business decisions still required from HR/legal
 
-## 4. Conflict settings
+Leave types and codes; entitlement and accrual mode (monthly vs annual-upfront);
+proration/rounding; carry-over and expiry; maximum consecutive days; notice
+period and retroactive rules; eligibility/tenure; weekends & holiday calendar;
+half-day scope; minimum coverage per team; critical roles; conflict window;
+priority-factor weights and tie-breaking; alternative-date expiry; appeal TTL
+and authority; statutory minimums for the verified jurisdiction; import source
+and retention policy.
 
-Weights for submission-time, fairness (team usage), and flexibility; both must
-sum contextually and are applied only inside a conflict group. Values are
-versioned so past decisions remain reproducible (`weights_version`,
-`policy_version` are stamped onto every `leave_decision_records` row).
+## 5. Safe test fixtures
 
-## 5. Seeding (without inventing law)
+`tests/leave_fixtures.py` seeds `TEST_FIXTURE` rows into disposable SQLite
+databases only. These rows are labelled and are never active in production.
+Browser QA used a disposable database in `simulation` mode; no real leave was
+granted and no employee was notified.
 
-Use a dedicated seed script that inserts **placeholder** rows marked
-`approved_by = 'PENDING_HR_APPROVAL'` (which the resolver treats as *not
-approved*). HR then replaces them via the API. No defaults imply eligibility.
+## 6. Policy version procedure
 
-## 6. Changing a policy safely
-
-1. Insert a new row with a later `effective_from`.
-2. Never edit an approval in place; supersede it.
-3. Existing requests keep the `policy_version` stamped at decision time.
-4. Run `alembic upgrade head` before deploying new policy columns.
+1. Insert a new version with a later `effective_from`; never edit a version in place.
+2. Obtain HR approval (`approved=true`, `approved_by` set).
+3. Run `alembic upgrade head` before deploying schema changes.
+4. Confirm the UI (`Policy & autonomy`) shows the new version and that existing
+   decisions still reference their original version.

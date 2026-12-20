@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from flask import Flask, jsonify
 
 from app.config.settings import get_settings
@@ -21,6 +23,14 @@ def create_app() -> Flask:
     """
     settings = get_settings()
     configure_logging()
+
+    # Protected Agent 02 endpoints must never run unauthenticated in
+    # production. Fail closed when verification is not configured.
+    if settings.auth.mode.strip().lower() == "production":
+        if not (settings.auth.jwks_url or settings.auth.jwt_secret):
+            raise RuntimeError(
+                "Production authentication requires AUTH_JWKS_URL or AUTH_JWT_SECRET"
+            )
 
     app = Flask(__name__)
     # Refuse to start with the development fallback key in production.
@@ -80,6 +90,20 @@ def create_app() -> Flask:
             get_leave_repository().init_schema()
         except Exception as exc:
             logger.warning("Leave Agent schema bootstrap skipped: %s", exc)
+
+        # Optional development-only in-memory demo data (Agent 03's store lives
+        # in-process). Opt-in via DEMO_SEED_ON_START=1; never in production.
+        if (
+            settings.auth.mode.strip().lower() == "development"
+            and os.getenv("DEMO_SEED_ON_START", "0") == "1"
+        ):
+            try:
+                from app.demo.seed import seed_in_memory_demo_data
+
+                seeded = seed_in_memory_demo_data()
+                logger.info("In-memory demo data seeded: %s", seeded)
+            except Exception as exc:
+                logger.warning("In-memory demo seeding skipped: %s", exc)
 
         logger.info("Flask application created; orchestrator and registry initialized")
 

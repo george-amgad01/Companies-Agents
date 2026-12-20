@@ -60,6 +60,7 @@ def run_once(
     except Exception as exc:
         logger.warning("Outbox claim failed: %s", exc)
         return {"claimed": 0, "delivered": 0, "failed": 0, "error": str(exc)}
+    repo.record_worker_heartbeat(wid, len(claimed))
     for event in claimed:
         payload = dict(event.payload or {})
         payload["event_type"] = event.event_type

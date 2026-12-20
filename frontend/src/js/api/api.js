@@ -17,6 +17,7 @@ function identityHeaders() {
       "X-Dev-Roles": (identity.roles || ["employee"]).join(","),
       "X-Dev-Employee": identity.employee || identity.actor,
       "X-Dev-Team": identity.team || "",
+      "X-Dev-Independent-Approver": identity.independentApprover || "",
     };
   } catch (_) {
     return {};
@@ -25,7 +26,7 @@ function identityHeaders() {
 
 async function request(path, options = {}) {
   const url = `${API_BASE}${path}`;
-  const scoped = path.startsWith("/agents/leave") ? identityHeaders() : {};
+  const scoped = path.startsWith("/agents/leave") || options.identity ? identityHeaders() : {};
   const headers = { "Content-Type": "application/json", ...scoped, ...options.headers };
   const res = await fetch(url, { ...options, headers });
   let body = null;
@@ -128,6 +129,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   leaveOutbox: () => request("/agents/leave/outbox"),
+  leaveMetrics: () => request("/agents/leave/metrics"),
+  leaveTask: (input, conversationId) =>
+    request("/tasks", {
+      method: "POST",
+      identity: true,
+      body: JSON.stringify({
+        agent_id: "agent_02",
+        input: { ...input, conversation_id: conversationId },
+        metadata: {},
+      }),
+    }),
 };
 
 function queryString(params) {

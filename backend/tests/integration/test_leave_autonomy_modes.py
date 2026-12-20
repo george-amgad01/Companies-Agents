@@ -23,7 +23,7 @@ def _agent_and_context(repo):
     return Agent02(repository=repo), dev_context()
 
 
-@pytest.mark.parametrize("mode", ["simulation", "shadow"])
+@pytest.mark.parametrize("mode", ["simulation"])
 def test_simulation_modes_do_not_write(monkeypatch, tmp_path, mode):
     repo = _submit(repo=None, monkeypatch=monkeypatch, tmp_path=tmp_path, mode=mode)
     agent, context = _agent_and_context(repo)
@@ -42,6 +42,41 @@ def test_simulation_modes_do_not_write(monkeypatch, tmp_path, mode):
     # Simulation must not persist a request or move the balance.
     assert repo.list_requests() == []
     assert repo.get_balance("emp-1", "annual")["reserved"] == 0.0
+
+
+def test_shadow_mode_records_proposal_without_authoritative_writes(monkeypatch, tmp_path):
+    repo = _submit(repo=None, monkeypatch=monkeypatch, tmp_path=tmp_path, mode="shadow")
+    agent, context = _agent_and_context(repo)
+    start, end = future_dates(30)
+    result = agent.execute_with_context(
+        {
+            "action": "request",
+            "leave_type": "annual",
+            "start_date": start,
+            "end_date": end,
+        },
+        context,
+    )
+    assert result["result"] == "shadow"
+    # No authoritative leave state was touched.
+    assert repo.list_requests() == []
+    assert repo.get_balance("emp-1", "annual")["reserved"] == 0.0
+    assert repo.outbox_stats()["total"] == 0
+    # The proposal is recorded for human comparison.
+    from sqlalchemy import select
+
+    from app.models.leave import LeaveDecisionRecord
+
+    with repo.session_scope() as session:
+        rows = list(
+            session.scalars(
+                select(LeaveDecisionRecord).where(
+                    LeaveDecisionRecord.id == result["data"]["decision_id"]
+                )
+            ).all()
+        )
+    assert len(rows) == 1
+    assert rows[0].level.startswith("shadow:")
 
 
 def test_off_mode_forces_human_review_without_writes(monkeypatch, tmp_path):

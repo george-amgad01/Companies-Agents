@@ -333,9 +333,22 @@ class LeaveWorkflow:
             else:
                 mode = str(config.get("autonomy_mode") or "simulation")
                 autonomous = bool(config.get("autonomous_writes_allowed"))
-                if mode in {"simulation", "shadow"}:
+                if mode == "simulation":
                     state["execution_result"] = self.execution.simulate(
                         state["decision_level"], explanation, {"working_days": state.get("working_days")}
+                    )
+                elif mode == "shadow":
+                    state["execution_result"] = self.execution.shadow_decision(
+                        employee_id=employee_id,
+                        type_code=type_code,
+                        decision_level=state["decision_level"],
+                        explanation=explanation,
+                        policy=policy,
+                        idempotency_key=idempotency_key,
+                        weights_version=state.get("weights_version"),
+                        prompt_version=state.get("prompt_version"),
+                        model=state.get("model"),
+                        llm_status=state.get("llm_status") or state.get("llm_selection_status"),
                     )
                 elif mode in {"limited", "controlled"} and autonomous:
                     state["execution_result"] = self.execution.approve(

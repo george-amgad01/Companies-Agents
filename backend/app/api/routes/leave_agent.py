@@ -105,6 +105,18 @@ def _serialize_request(row: LeaveRequest) -> dict[str, Any]:
     }
 
 
+@leave_agent_bp.get("/demo-identities")
+def demo_identities():
+    """Development-only list of selectable demo identities."""
+    from app.config.settings import get_settings
+
+    if get_settings().auth.mode.strip().lower() != "development":
+        return jsonify({"success": False, "error": "not_found"}), 404
+    from app.demo.seed import demo_identities as identities
+
+    return jsonify({"success": True, "identities": identities()}), 200
+
+
 @leave_agent_bp.get("/status")
 def status():
     principal = _principal()
@@ -468,6 +480,46 @@ def toggle_autonomy():
         payload.mode, principal.actor_id, payload.kill_switch
     )
     return jsonify({"success": True, "autonomy": result}), 200
+
+
+@leave_agent_bp.get("/metrics")
+def metrics():
+    """Operational aggregates derived from authoritative tables (no PII)."""
+    principal = _principal()
+    _require(principal, P_LEAVE_OPS_READ)
+    from collections import Counter
+    from sqlalchemy import func as sa_func
+
+    repo = get_leave_repository()
+    with repo.session_scope() as session:
+        request_statuses = dict(
+            session.query(LeaveRequest.status, sa_func.count())
+            .group_by(LeaveRequest.status)
+            .all()
+        )
+        decision_levels = dict(
+            session.query(LeaveDecisionRecord.level, sa_func.count())
+            .group_by(LeaveDecisionRecord.level)
+            .all()
+        )
+        llm_statuses = dict(
+            session.query(LeaveDecisionRecord.llm_status, sa_func.count())
+            .group_by(LeaveDecisionRecord.llm_status)
+            .all()
+        )
+    outbox = repo.outbox_stats()
+    return jsonify(
+        {
+            "success": True,
+            "metrics": {
+                "requests_by_status": request_statuses,
+                "decisions_by_level": decision_levels,
+                "llm_statuses": llm_statuses,
+                "outbox": outbox,
+                "worker": repo.worker_heartbeat(),
+            },
+        }
+    ), 200
 
 
 @leave_agent_bp.get("/outbox")

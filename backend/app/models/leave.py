@@ -364,6 +364,16 @@ class LeaveIdempotency(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class LeaveWorkerHeartbeat(Base):
+    """Last successful poll of each outbox worker (readiness signal)."""
+
+    __tablename__ = "leave_worker_heartbeats"
+
+    worker_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    processed: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class LeaveRuntimeConfig(Base):
     """DB-backed autonomy mode and kill switch (read on every decision)."""
 

@@ -18,7 +18,16 @@ from app.agents.agent_02.calendar import WorkCalendarService
 from app.agents.agent_02.config import get_leave_config
 from app.agents.agent_02.ledger import BalanceLedgerService
 from app.agents.agent_02.policy import PolicyValidation
+from app.core.logging import get_logger
 from app.repositories.leave_repository import LeaveRepository, get_leave_repository
+
+logger = get_logger(__name__)
+
+
+def _log_decision(event: str, **fields: Any) -> None:
+    """Structured, PII-free operational log line."""
+    safe = " ".join(f"{key}={value}" for key, value in sorted(fields.items()))
+    logger.info("leave_decision event=%s %s", event, safe)
 
 
 def _key(*parts: Any) -> str:
@@ -89,6 +98,72 @@ class ExecutionService:
             "simulated": True,
             "data": data,
         }
+
+    def shadow_decision(
+        self,
+        *,
+        employee_id: str,
+        type_code: str,
+        decision_level: str,
+        explanation: str,
+        policy: PolicyValidation,
+        idempotency_key: str,
+        weights_version: Optional[str] = None,
+        prompt_version: Optional[str] = None,
+        model: Optional[str] = None,
+        llm_status: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Persist only a proposed decision for later human comparison.
+
+        No leave request, ledger entry, reservation, or notification is
+        created. The record is immutable and identified by idempotency key.
+        """
+        replay = self._existing_snapshot(idempotency_key)
+        if replay is not None:
+            return replay
+        from app.models.leave import LeaveDecisionRecord
+
+        decision_id = f"dec_{uuid.uuid4().hex[:16]}"
+        result = {
+            "result": "shadow",
+            "decision_level": decision_level,
+            "decision_id": decision_id,
+            "explanation": explanation,
+            "shadow": True,
+        }
+        with self.repository.session_scope() as session:
+            existing = session.scalars(
+                select(LeaveDecisionRecord).where(
+                    LeaveDecisionRecord.idempotency_key == idempotency_key
+                )
+            ).first()
+            if existing is None:
+                session.add(
+                    LeaveDecisionRecord(
+                        id=decision_id,
+                        request_id=f"shadow_{uuid.uuid4().hex[:12]}",
+                        level=f"shadow:{decision_level}",
+                        explanation=explanation,
+                        policy_version=policy.policy_version_id,
+                        weights_version=weights_version,
+                        prompt_version=prompt_version,
+                        model=model,
+                        llm_status=llm_status,
+                        validator_result={"shadow": True},
+                        actor="agent_02_exec",
+                        idempotency_key=idempotency_key,
+                    )
+                )
+            self.repository.append_audit(
+                "leave_decision",
+                decision_id,
+                "SHADOW_DECISION",
+                "agent_02_exec",
+                {"policy_version": policy.policy_version_id, "level": decision_level},
+                session,
+            )
+            self._snapshot(session, idempotency_key, "shadow", result)
+        return result
 
     def approve(
         self,
@@ -209,6 +284,14 @@ class ExecutionService:
                 "balance": self.ledger.snapshot(employee_id, type_code, session),
             }
             self._snapshot(session, idempotency_key, "approval", result)
+        _log_decision(
+            "approved",
+            request_id=request_id,
+            decision_level=decision_level,
+            policy_version=policy.policy_version_id,
+            llm_status=llm_status or "none",
+            worker=actor,
+        )
         return result
 
     def reject(

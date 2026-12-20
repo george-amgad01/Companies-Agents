@@ -37,6 +37,7 @@ from app.models.leave import (
     LeaveEmployee,
     LeaveIdempotency,
     LeaveLedger,
+    LeaveWorkerHeartbeat,
     LeaveOutbox,
     LeavePolicyVersion,
     LeaveRequest,
@@ -650,6 +651,32 @@ class LeaveRepository:
             s.add(row)
             s.flush()
             return row
+
+    # -- operational readiness ----------------------------------------------
+    def record_worker_heartbeat(self, worker_id: str, processed: int = 0) -> None:
+        with self.session_scope() as s:
+            row = s.get(LeaveWorkerHeartbeat, worker_id)
+            if row is None:
+                row = LeaveWorkerHeartbeat(worker_id=worker_id)
+                s.add(row)
+            row.last_seen_at = utcnow()
+            row.processed = processed
+
+    def worker_heartbeat(self) -> dict[str, Any]:
+        with self.session_scope() as s:
+            rows = list(s.scalars(select(LeaveWorkerHeartbeat)).all())
+            if not rows:
+                return {"workers": 0, "last_seen_at": None}
+            latest = max(rows, key=lambda r: r.last_seen_at)
+            return {
+                "workers": len(rows),
+                "last_seen_at": latest.last_seen_at.isoformat(),
+            }
+
+    def migrations_applied(self) -> bool:
+        from sqlalchemy import inspect
+
+        return bool(inspect(self.engine).has_table("leave_ledger"))
 
     # -- outbox claim / delivery ---------------------------------------------
     def claim_outbox(self, worker_id: str, limit: int = 10, lease_seconds: int = 60) -> list[LeaveOutbox]:

@@ -49,6 +49,7 @@ def _chat_json(
 ) -> dict[str, Any]:
     gw = client or get_kilo_client()
     if not gw.is_configured():
+        logger.info("leave_llm status=not_configured")
         return {"status": "not_configured", "data": None, "model": None}
     messages = [
         {"role": "system", "content": system},
@@ -63,14 +64,17 @@ def _chat_json(
         )
         status = response.get("status")
         if status != "success":
+            logger.warning("leave_llm status=%s model=%s", status, response.get("model"))
             return {"status": status, "data": None, "model": response.get("model")}
         parsed = _parse_json(str(response.get("content") or ""))
         if parsed is not None:
+            logger.info("leave_llm status=success model=%s", response.get("model"))
             return {
                 "status": "success",
                 "data": parsed,
                 "model": response.get("model"),
             }
+    logger.warning("leave_llm status=invalid_output")
     return {"status": "invalid_output", "data": None, "model": None}
 
 

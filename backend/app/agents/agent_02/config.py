@@ -39,4 +39,5 @@ def get_leave_config() -> dict[str, Any]:
             settings.leave_agent.database_url or settings.database.database_url
         ),
         "kilo_configured": settings.kilo_gateway.configured,
+        "auth_mode": settings.auth.mode,
     }

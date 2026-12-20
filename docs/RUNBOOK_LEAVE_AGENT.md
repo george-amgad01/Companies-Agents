@@ -1,62 +1,80 @@
 # Agent 02 — Leave Management: Operations Runbook
 
-Scope: operating the Agent 02 worker and diagnosing incidents. No real company
-policy is encoded here; all production values come from HR-approved config.
+Updated 2026-12-20. Scope: safe operation of Agent 02. No production company
+policy is active; all real values must come from HR approval.
 
-## 1. Normal operation
+## 1. Health and readiness
 
-| Concern | Command |
+| Endpoint | Meaning |
 |---|---|
-| Apply schema migrations | `cd backend && alembic upgrade head` |
-| Run API | `cd backend && flask --app app run` |
-| Run notification worker | `python -m app.services.leave_outbox_worker` |
-| Full backend suite | `python -m pytest -q` |
-| Agent 02 slice | `python -m pytest -q -k leave` |
-| Frontend build | `cd frontend && npm run build` |
+| `GET /api/health/live` | Process alive; no external dependency consulted |
+| `GET /api/health/ready` | DB reachable, `leave_*` migrations applied, outbox readable, gateway OR simulation/shadow mode, auth configured. Returns 503 when not ready. Only booleans/aggregates — no credentials or DSNs |
+| `GET /api/agents/leave/status` (HR) | Autonomy mode, kill switch, Kilo config, database dialect |
+| `GET /api/agents/leave/metrics` (HR) | Requests by status, decisions by level, LLM status counts, outbox stats, worker heartbeat |
+| `GET /api/agents/leave/outbox` (HR) | Outbox pending/processing/delivered counts |
 
-The worker is a **separate process** (one per deployment). It claims pending
-outbox rows with `FOR UPDATE SKIP LOCKED`, delivers via SMTP, and records
-`delivered_at`. Do not run it inside a Gunicorn worker.
+## 2. Start / stop
 
-## 2. Health signals
+```bash
+cd backend
+pip install -r requirements.txt
+python -m alembic upgrade head           # must run before app start in production
+flask --app app run                      # API (dev)
+python -m app.services.leave_outbox_worker   # separate process; one per deployment
+cd ../frontend && npm run dev            # UI
+```
 
-| Signal | Endpoint / table | Healthy |
-|---|---|---|
-| API up | `GET /api/health` | `status` + worker heartbeat implied by outbox drain |
-| Leave schema | `GET /api/agents/leave/status` (HR) | `database.schema_ready == true` |
-| Autonomy mode | same payload `status.autonomy_mode` | `simulation` until HR approves production |
-| Outbox backlog | `GET /api/agents/leave/outbox` (HR) | `pending` trending to 0 |
-| Kill switch | `status.kill_switch == "on"` | Autonomous writes disabled; reads still work |
+Docker Compose provides `backend` (Gunicorn, runs migrations on start),
+`leave-worker` (single outbox worker), `frontend` and `nginx`. Do **not** run the
+worker inside each Gunicorn worker.
 
-## 3. Incidents
+## 3. Operating modes
 
-### 3.1 Leave requests stuck in `HUMAN_REVIEW`
-- Expected when: no approved policy, coverage ambiguous, LLM unavailable, or
-  validation failed. This is the safe state — never bypass by setting
-  `autonomy_mode` without HR sign-off.
-- Triage: read `/api/agents/leave/requests/{id}/decision-history`, fix config
-  (policy version, coverage rule), then re-submit.
+| Mode | Behaviour |
+|---|---|
+| `simulation` (default) | Full evaluation; no authoritative write and no notification |
+| `shadow` | Records a proposed decision (`shadow:*` in decision records) + audit; no request, ledger or outbox write |
+| `limited` / `controlled` | Real writes, only when kill switch off **and** an approved effective policy exists |
+| `off` | Escalates to human review; no autonomous writes |
 
-### 3.2 Outbox not draining
-1. `SELECT status, count(*) FROM leave_outbox GROUP BY 1;`
-2. If `pending` grows and worker is down: restart `leave_outbox_worker`.
-3. If `locked_at` rows are stale (> 5 min), the lease expired — worker retries
-   automatically (rows become re-claimable). Do not manually flip `delivered`.
-4. Delivery failures increment `attempts`; after 5, investigate SMTP credentials
-   (`SMTP_HOST/PORT/USER/PASSWORD` or equivalent), then restart worker.
+Toggle with `POST /api/agents/leave/autonomy/toggle` (HR admin + independent
+approver claim required). Kill switch `on` blocks new autonomous actions but
+never cancels existing approvals or releases reservations.
 
-### 3.3 Kill switch engaged
-- Effect: all new autonomous writes are refused; existing APPROVED reservations
-  are untouched; manual HR approval path remains available.
-- Recovery: HR sets `kill_switch=off` and re-enables mode explicitly. No data is lost.
+## 4. Incidents
 
-### 3.4 Suspected ledger drift
-- Run reconciliation (TODO: expose `/api/agents/leave/reconcile` if required by HR).
-- Never hand-edit `leave_ledger`. Corrections are `ADJUSTMENT` rows written by HR.
+### Pending outbox grows
+- Check worker heartbeat in `/api/agents/leave/metrics`.
+- If stale, restart `leave-worker`. Rows with expired leases are re-claimable.
+- Delivery is at-least-once: duplicate notifications are possible; dedupe by `event_id`.
+- Never mark a row delivered manually unless the recipient confirmed delivery.
 
-## 4. Known limits (truthful)
+### Ledger drift
+- Re-run reconciliation for `(employee_id, type_code)`; investigate before correcting.
+- Never edit `leave_ledger`. Corrections are `ADJUSTMENT` rows with an authorized actor.
 
-- Outbox delivery is **at-least-once**; recipients may see duplicates on retry.
-- Concurrency guarantees were validated on SQLite only; PostgreSQL row-lock behaviour
-  must be re-verified in staging before go-live.
-- No notification deduplication guarantee beyond worker lease.
+### Gateway unavailable
+- The agent records the LLM status and escalates to human review; it never
+  approves without deterministic validation. Do not disable validation to restore service.
+
+### Approval blocked / policy readiness
+- Most likely no approved effective policy row. Check `/api/agents/leave/policies` (HR).
+- Only an HR-approved, effective row enables real execution.
+
+## 5. Backup, restore, rollback (procedure — not yet drilled)
+
+- Back up PostgreSQL with `pg_dump -Fc` on the platform's configured schedule
+  (recommended: daily, 30-day retention, offsite copy); include `leave_*` tables.
+- Restore into a **disposable** database with `pg_restore --clean --if-exists`,
+  then run `alembic current`, `alembic upgrade head`, reconcile ledger summaries,
+  and verify audit/ledger counts.
+- Migration rollback: `alembic downgrade <revision>` (heartbeat revision `9f4b2a1c7d30` is safely reversible; the initial domain revision is destructive and must only be downgraded on a disposable DB).
+- **This is a documented procedure, not an executed test** — no usable PostgreSQL instance was available for a restore drill.
+
+## 6. Security notes
+
+- Development `X-Dev-*` headers are rejected in production.
+- Production requires `AUTH_JWKS_URL` (with `AUTH_ISSUER`, `AUTH_AUDIENCE`, `AUTH_ALGORITHMS`) or `AUTH_JWT_SECRET`; startup fails closed otherwise.
+- Employee-level ownership is enforced server-side; frontend hiding is not security.
+- LLM output is untrusted: it never calculates balances, authorizes, or writes.
+- Secrets stay in `backend/.env` / process environment; never in logs or responses.

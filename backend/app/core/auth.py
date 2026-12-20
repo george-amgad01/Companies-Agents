@@ -1,17 +1,18 @@
-"""Minimal, enforceable authentication for protected platform endpoints.
+"""Enforceable authentication for protected platform endpoints.
 
-The platform foundation has no identity provider. This module supplies the
-smallest compatible contract:
+The platform foundation has no identity provider of its own. This module
+provides a fail-closed contract:
 
-* ``production``  — HMAC-signed bearer tokens issued by the deployment's
-  identity layer using ``SECRET_KEY``. Unsigned/unverifiable identity is
-  rejected (fail closed).
-* ``development`` — explicit ``X-Dev-Actor`` headers, usable only when
-  ``AUTH_MODE=development``. These are never valid in production.
+* ``production``  — verifies bearer tokens using either JWKS/RS* (when
+  ``AUTH_JWKS_URL`` is configured) or a configured shared HS256 secret
+  (``AUTH_JWT_SECRET``). Signature, expiry, issuer, audience, and not-before
+  are verified. Unknown claims are ignored. No implicit fallback to the
+  Flask secret is used.
+* ``development`` — explicit ``X-Dev-*`` headers, valid only when
+  ``AUTH_MODE=development``. Never valid in production.
 
-The rest of the platform (agents 01, 03, 04, 05, 06) stays open for backwards
-compatibility; only Agent 02 endpoints and Agent 02 task submissions call this
-module.
+Only Agent 02 endpoints and Agent 02 task submissions call this module;
+other agents keep their existing open behaviour for backwards compatibility.
 """
 
 from __future__ import annotations
@@ -24,8 +25,13 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
+import jwt
+
 from app.config.settings import get_settings
 from app.core.exceptions import CompanyAgentError
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class AuthenticationError(CompanyAgentError):
@@ -94,54 +100,133 @@ def issue_token(
     tenant_id: Optional[str] = None,
     ttl_seconds: int = 3600,
     secret: Optional[str] = None,
+    issuer: Optional[str] = None,
+    audience: Optional[str] = None,
 ) -> str:
-    """Issue a signed development/test token using the configured secret."""
-    key = (secret or get_settings().secret_key).encode("utf-8")
-    payload = {
+    """Issue a signed HS256 token for local/dev/test use.
+
+    Production identities are issued by the external IdP, never by this app.
+    """
+    settings = get_settings()
+    key = secret or settings.auth.jwt_secret or settings.secret_key
+    payload: dict[str, Any] = {
+        "sub": actor_id,
         "actor_id": actor_id,
         "roles": sorted(set(roles)),
         "employee_id": employee_id,
         "team_id": team_id,
         "tenant_id": tenant_id,
+        "iat": int(time.time()),
         "exp": int(time.time()) + ttl_seconds,
     }
-    body = _b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
-    signature = _b64encode(hmac.new(key, body.encode("ascii"), hashlib.sha256).digest())
-    return f"{body}.{signature}"
+    if issuer:
+        payload["iss"] = issuer
+    if audience:
+        payload["aud"] = audience
+    return jwt.encode(payload, key, algorithm="HS256")
 
 
-def _verify_token(token: str, secret: str) -> dict[str, Any]:
+_jwks_client: Optional[Any] = None
+
+
+def _jwks_signing_key(token: str) -> Any:
+    """Resolve a signing key from the configured JWKS endpoint (cached)."""
+    global _jwks_client
+    settings = get_settings()
+    url = settings.auth.jwks_url
+    if not url:
+        raise AuthenticationError("JWKS URL is not configured")
+    if _jwks_client is None:
+        try:
+            _jwks_client = jwt.PyJWKClient(url, cache_keys=True, lifespan=300)
+        except Exception as exc:  # fail closed
+            logger.warning("Could not initialize JWKS client: %s", exc.__class__.__name__)
+            raise AuthenticationError("JWKS client unavailable") from exc
     try:
-        body, signature = token.split(".", 1)
-    except ValueError as exc:
-        raise AuthenticationError("Malformed bearer token") from exc
-    expected = _b64encode(
-        hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
-    )
-    if not hmac.compare_digest(signature, expected):
-        raise AuthenticationError("Invalid bearer token signature")
-    try:
-        payload = json.loads(_b64decode(body).decode("utf-8"))
+        return _jwks_client.get_signing_key_from_jwt(token).key
     except Exception as exc:
-        raise AuthenticationError("Invalid bearer token payload") from exc
+        try:
+            _jwks_client = jwt.PyJWKClient(url, cache_keys=True, lifespan=300)
+            return _jwks_client.get_signing_key_from_jwt(token).key
+        except Exception as exc2:
+            logger.warning("JWKS key lookup failed: %s", exc2.__class__.__name__)
+            raise AuthenticationError("Token signing key unavailable") from exc2
+
+
+def _algorithms() -> list[str]:
+    settings = get_settings()
+    return [a.strip() for a in settings.auth.algorithms.split(",") if a.strip()] or ["HS256"]
+
+
+def _verify_token(token: str) -> dict[str, Any]:
+    """Verify signature and standard claims; return validated claims only."""
+    settings = get_settings()
+    auth = settings.auth
+    algorithms = _algorithms()
+    options = {"require": ["exp"]}
+    verify_kwargs: dict[str, Any] = {
+        "algorithms": algorithms,
+        "options": options,
+        "leeway": auth.clock_skew_seconds,
+    }
+    if auth.issuer:
+        verify_kwargs["issuer"] = auth.issuer
+    if auth.audience:
+        verify_kwargs["audience"] = auth.audience
+
+    if auth.jwks_url:
+        key = _jwks_signing_key(token)
+    elif auth.jwt_secret:
+        key = auth.jwt_secret
+    else:
+        raise AuthenticationError(
+            "Production authentication is not configured "
+            "(set AUTH_JWKS_URL or AUTH_JWT_SECRET)"
+        )
+
+    try:
+        payload = jwt.decode(token, key, **verify_kwargs)
+    except jwt.ExpiredSignatureError as exc:
+        raise AuthenticationError("Bearer token expired") from exc
+    except jwt.ImmatureSignatureError as exc:
+        raise AuthenticationError("Bearer token not yet valid") from exc
+    except jwt.InvalidIssuerError as exc:
+        raise AuthenticationError("Invalid token issuer") from exc
+    except jwt.InvalidAudienceError as exc:
+        raise AuthenticationError("Invalid token audience") from exc
+    except jwt.InvalidAlgorithmError as exc:
+        raise AuthenticationError("Invalid token signing algorithm") from exc
+    except jwt.InvalidSignatureError as exc:
+        raise AuthenticationError("Invalid bearer token signature") from exc
+    except jwt.PyJWTError as exc:
+        logger.warning("Token verification failed: %s", exc.__class__.__name__)
+        raise AuthenticationError("Invalid bearer token") from exc
+
     if not isinstance(payload, dict):
         raise AuthenticationError("Invalid bearer token payload")
-    if int(payload.get("exp", 0)) <= int(time.time()):
-        raise AuthenticationError("Bearer token expired")
-    if not payload.get("actor_id"):
-        raise AuthenticationError("Bearer token has no actor")
+    actor = payload.get("sub") or payload.get("actor_id")
+    if not actor:
+        raise AuthenticationError("Bearer token has no subject")
     return payload
 
 
-def get_principal(headers: Mapping[str, str], *, required: bool = True) -> Optional[Principal]:
-    """Resolve an authenticated principal from request headers.
+def _roles_from_claims(payload: dict[str, Any]) -> frozenset[str]:
+    roles = payload.get("roles")
+    if roles is None:
+        realm = payload.get("realm_access")
+        if isinstance(realm, dict):
+            roles = realm.get("roles")
+    if isinstance(roles, list):
+        return frozenset(str(r) for r in roles if r)
+    if isinstance(roles, str):
+        return frozenset(r.strip() for r in roles.split(",") if r.strip())
+    return frozenset()
 
-    Raises ``AuthenticationError`` when required and identity cannot be
-    verified, or when development-only identity is presented in production.
-    """
+
+def get_principal(headers: Mapping[str, str], *, required: bool = True) -> Optional[Principal]:
+    """Resolve an authenticated principal from request headers."""
     mode = get_settings().auth.mode.strip().lower()
     if mode not in {"development", "production"}:
-        # Unknown mode is never treated as open.
         raise AuthenticationError("Authentication mode is not configured")
 
     if mode == "production":
@@ -153,15 +238,19 @@ def get_principal(headers: Mapping[str, str], *, required: bool = True) -> Optio
                 raise AuthenticationError("Bearer token required")
             return None
         token = authorization.split(" ", 1)[1].strip()
-        payload = _verify_token(token, get_settings().secret_key)
+        payload = _verify_token(token)
         return Principal(
-            actor_id=str(payload["actor_id"]),
-            roles=frozenset(str(r) for r in payload.get("roles", [])),
+            actor_id=str(payload.get("sub") or payload.get("actor_id")),
+            roles=_roles_from_claims(payload),
             employee_id=payload.get("employee_id"),
             team_id=payload.get("team_id"),
             tenant_id=payload.get("tenant_id"),
-            source="signed_bearer_token",
-            claims={k: v for k, v in payload.items() if k not in {"roles", "exp"}},
+            source="verified_bearer_token",
+            claims={
+                k: v
+                for k, v in payload.items()
+                if k not in {"roles", "exp", "iat", "nbf", "aud", "iss"}
+            },
         )
 
     # Development mode: explicit identity headers only; no implicit identity.
@@ -181,4 +270,10 @@ def get_principal(headers: Mapping[str, str], *, required: bool = True) -> Optio
         team_id=str(headers.get("X-Dev-Team", "")).strip() or None,
         tenant_id=str(headers.get("X-Dev-Tenant", "")).strip() or None,
         source="development_header",
+        claims={
+            "independent_approver": str(
+                headers.get("X-Dev-Independent-Approver", "")
+            ).strip()
+            or None
+        },
     )

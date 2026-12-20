@@ -34,8 +34,17 @@ Autonomous, policy-bounded leave management:
 | Backend code | `backend/app/agents/agent_02/` |
 | Frontend page | `frontend/src/agents/vacation_requests/` |
 
+## Frontend
+
+The dedicated workspace lives in `frontend/src/agents/vacation_requests/` and is
+routed from `frontend/src/js/app.js`. It includes a conversational assistant,
+balance and history, team availability, HR review, appeals, and policy/autonomy
+screens. All controls call the real API; authorization is enforced server-side.
+
 ## Testing
 
 ```bash
 cd backend && python -m pytest -q -k leave
+# opt-in live gateway smoke test:
+RUN_KILO_LIVE_TESTS=1 python -m pytest tests/live -q
 ```
