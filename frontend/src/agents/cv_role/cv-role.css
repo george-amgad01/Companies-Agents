@@ -442,6 +442,16 @@
   margin-block-start: 16px;
 }
 
+.cv-role-workspace .cv-skills-review-box + .cv-field {
+  margin-block-start: 16px;
+  margin-block-end: 0;
+}
+
+.cv-role-workspace .cv-checkbox {
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+
 .cv-role-workspace .cv-review-subhead {
   font-size: 0.88rem;
   font-weight: 700;

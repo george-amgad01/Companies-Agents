@@ -102,6 +102,7 @@ class Agent04(BaseAgent):
                     cv=cv_obj,
                     job_description=parsed.job_description,
                     scoring_config=parsed.scoring_config,
+                    use_llm=parsed.use_llm,
                 )
                 evaluated.append((idx, report))
             except Exception as exc:

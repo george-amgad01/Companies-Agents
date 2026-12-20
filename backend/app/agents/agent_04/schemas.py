@@ -302,11 +302,16 @@ class Agent04Input(BaseModel):
 
     job_description: JobDescriptionInput
     scoring_config: ScoringConfig = Field(default_factory=ScoringConfig)
+    
     cvs: list[Any] = Field(
         ...,
         min_length=1,
         max_length=MAX_CVS_PER_REQUEST,
         description="List of 1 to 10 CV objects to screen against the job description.",
+    )
+    use_llm: bool = Field(
+        default=False,
+        description="Opt-in advisory AI summary. Never affects score or ranking.",
     )
 
     @model_validator(mode="after")
@@ -589,6 +594,10 @@ class CandidateEvaluationReport(BaseModel):
     evidence_from_cv: list[EvidenceItem] = Field(default_factory=list)
     areas_for_review: list[str] = Field(default_factory=list)
     suggested_interview_questions: list[str] = Field(default_factory=list)
+    # Optional AI summary (advisory only, never affects score or ranking)
+    ai_summary: Optional[str] = None
+    ai_strengths: list[str] = Field(default_factory=list)
+    ai_advisory_notice: Optional[str] = None
 
 
 class RankedCandidateEntry(BaseModel):
