@@ -50,6 +50,9 @@ services:
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: 5000
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      AUTH_MODE: ${AUTH_MODE:-production}
+      LEAVE_AGENT_DATABASE_URL: ""
+      LEAVE_OUTBOX_INTERVAL_SECONDS: ${LEAVE_OUTBOX_INTERVAL_SECONDS:-30}
     ports:
       - "5000:5000"
     depends_on:
@@ -57,7 +60,30 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: gunicorn --bind 0.0.0.0:5000 --workers 4 app:create_app()
+    command: sh -c "alembic upgrade head && gunicorn --bind 0.0.0.0:5000 --workers 4 app:create_app()"
+
+  leave-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: company-agent-leave-worker
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql+psycopg2://company_agent:company_agent@postgres:5432/company_agent
+      LEAVE_AGENT_DATABASE_URL: ""
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      AUTH_MODE: ${AUTH_MODE:-production}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_EMAIL: ${SMTP_EMAIL:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      LEAVE_OUTBOX_INTERVAL_SECONDS: ${LEAVE_OUTBOX_INTERVAL_SECONDS:-30}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    command: sh -c "alembic upgrade head && python -m app.services.leave_outbox_worker"
 
   frontend:
     image: node:24-alpine

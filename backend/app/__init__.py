@@ -35,12 +35,14 @@ def create_app() -> Flask:
     from app.api.routes import tasks as tasks_routes
     from app.api.routes import orchestrator as orchestrator_routes
     from app.api.routes import email_agent as email_agent_routes
+    from app.api.routes import leave_agent as leave_agent_routes
 
     app.register_blueprint(health_routes.health_bp)
     app.register_blueprint(agents_routes.agents_bp)
     app.register_blueprint(tasks_routes.tasks_bp)
     app.register_blueprint(orchestrator_routes.orchestrator_bp)
     app.register_blueprint(email_agent_routes.email_agent_bp)
+    app.register_blueprint(leave_agent_routes.leave_agent_bp)
 
     # Initialize the central orchestrator and agent registry once at startup.
     with app.app_context():
@@ -69,6 +71,15 @@ def create_app() -> Flask:
             get_meeting_repository().init_schema()
         except Exception as exc:
             logger.warning("Meeting Agent schema bootstrap skipped: %s", exc)
+
+        # Create the Leave Agent's tables when they are missing. As above, a
+        # database outage must not stop the platform from starting.
+        try:
+            from app.repositories.leave_repository import get_leave_repository
+
+            get_leave_repository().init_schema()
+        except Exception as exc:
+            logger.warning("Leave Agent schema bootstrap skipped: %s", exc)
 
         logger.info("Flask application created; orchestrator and registry initialized")
 

@@ -34,6 +34,9 @@ SENSITIVE_INPUT_KEYS_BY_AGENT: dict[str, frozenset[str]] = {
         {"message", "customer_name", "customer_contact", "subject", "attachments"}
     ),
     "agent_04": frozenset({"cv_text", "cv_file_base64"}),
+    "agent_02": frozenset(
+        {"message", "employee_email", "medical_flag", "document_ref", "reason"}
+    ),
 }
 
 
@@ -129,8 +132,14 @@ class CentralOrchestrator:
         agent_id: str,
         input: Optional[dict[str, Any]] = None,
         metadata: Optional[dict[str, Any]] = None,
+        context: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
-        """Submit a task for execution by the target agent."""
+        """Submit a task for execution by the target agent.
+
+        ``context`` is platform-supplied (authenticated principal, conversation
+        and request IDs). It is never a substitute for authorization and is
+        merged with metadata before being passed to ``execute_with_context``.
+        """
         if not agent_id:
             raise ValidationError("agent_id is required")
 
@@ -169,6 +178,15 @@ class CentralOrchestrator:
         _task_store[task_id] = task_record
 
         # Execute through the LangGraph graph with the full unredacted input.
+        # Platform-owned context: metadata first, explicit authenticated
+        # context second so a verified principal cannot be overridden by a
+        # client-supplied metadata field.
+        execution_context: dict[str, Any] = dict(raw_metadata)
+        if context:
+            execution_context.update(context)
+        execution_context.setdefault("task_id", task_id)
+        execution_context.setdefault("agent_id", agent_id)
+
         initial_state: AgentState = {
             "task_id": task_id,
             "agent_id": agent_id,
@@ -177,6 +195,7 @@ class CentralOrchestrator:
             "status": "submitted",
             "error": None,
             "metadata": raw_metadata,
+            "context": execution_context,
             "history": [],
             "current_step": "submitted",
             "permission_checked": False,

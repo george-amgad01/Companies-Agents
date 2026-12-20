@@ -57,6 +57,18 @@ class BaseAgent(ABC):
         """
         raise NotImplementedError
 
+    def execute_with_context(
+        self, input: dict[str, Any], context: Optional[dict[str, Any]] = None
+    ) -> dict[str, Any]:
+        """Execute with optional authenticated platform context.
+
+        Default delegation keeps every existing agent contract intact: agents
+        that only implement ``execute(input)`` need no change. Agents that need
+        actor identity (Agent 02) override this method. The context is supplied
+        by the platform from an authenticated principal, never from user input.
+        """
+        return self.execute(input)
+
     def validate_input(self, input: dict[str, Any]) -> bool:
         """Validate input against the agent's input schema. Default: accept any dict."""
         return isinstance(input, dict)

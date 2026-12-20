@@ -24,3 +24,6 @@ class AgentState(TypedDict, total=False):
     current_step: Optional[str]
     permission_checked: bool
     registration_checked: bool
+    # Optional authenticated execution context (actor, roles, tenant, request IDs).
+    # Additive only: existing agents never read it and keep working unchanged.
+    context: Optional[dict[str, Any]]

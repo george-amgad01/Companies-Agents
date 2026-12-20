@@ -216,12 +216,13 @@ def test_other_agent_behavior_and_response_shape_unchanged():
             }
         ),
         content_type="application/json",
+        headers={"X-Dev-Actor": "emp-1", "X-Dev-Roles": "employee", "X-Dev-Employee": "emp-1"},
     )
     assert resp.status_code == 202
     data = resp.get_json()
-    assert data["status"] == "pending_configuration"
-    assert data["output"]["result"] == "pending_configuration"
-    assert data["output"]["implemented"] is False
+    assert data["status"] == "completed"
+    assert data["output"]["result"] == "needs_information"
+    assert data["output"]["implemented"] is True
 
     get_resp = client.get(f"/api/tasks/{data['task_id']}")
     assert get_resp.status_code == 200

@@ -1,5 +1,7 @@
 # Company Agent Platform — Implementation Status
 
+> **Superseded for Agent 02.** As of 2026-12-19, Agent 02 is implemented (not just scaffolded). See `docs/AGENT_02_IMPLEMENTATION_STATUS.md` for its real status, evidence, and blockers. The rest of this file is historical.
+
 **Last verified:** 2026-12-06 (commands run, results observed).
 
 ## 1. Implemented and Verified (run in this review)

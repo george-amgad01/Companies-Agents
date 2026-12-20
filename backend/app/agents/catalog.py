@@ -88,14 +88,32 @@ AGENT_CATALOG: list[dict[str, Any]] = [
         "display_name": "Vacation Requests",
         "route": "/agents/vacation_requests",
         "agent_type": None,
-        "description": "Vacation Requests specialist agent. Business responsibilities pending project owner specification.",
-        "capabilities": [],
-        "status": "registered",
-        "implementation_status": "pending_configuration",
+        "description": (
+            "Autonomous AI Leave Management Agent: understands leave requests, "
+            "validates effective policies, uses an authoritative ledger, evaluates "
+            "coverage, resolves eligible conflicts within configured limits, and "
+            "executes only validated and authorized operations."
+        ),
+        "capabilities": [
+            "leave.request.understand",
+            "leave.policy.validate",
+            "leave.duration.calculate",
+            "leave.balance.ledger",
+            "leave.coverage.check",
+            "leave.conflict.resolve",
+            "leave.decision.execute",
+            "leave.cancellation",
+            "leave.appeal",
+            "leave.human_review",
+            "leave.audit",
+            "leave.notification",
+        ],
+        "status": "ready",
+        "implementation_status": "ready",
         "registration_status": "registered",
-        "input_schema": {},
-        "output_schema": {},
-        "permission_requirements": [],
+        "input_schema": {"type": "object", "properties": {"action": {"type": "string"}, "message": {"type": "string"}, "leave_type": {"type": "string"}, "start_date": {"type": "string"}, "end_date": {"type": "string"}}},
+        "output_schema": {"type": "object", "properties": {"result": {"type": "string"}, "decision_level": {"type": "string"}, "request_id": {"type": "string"}}},
+        "permission_requirements": ["leave:request:submit", "leave:decision:execute"],
         "execution_interface": "orchestrator_dispatch",
     },
     {

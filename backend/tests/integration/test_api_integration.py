@@ -66,22 +66,23 @@ def test_get_agent_not_found():
     assert resp.status_code == 404
 
 
-def test_submit_task_to_placeholder_agent():
+def test_submit_task_to_leave_agent():
     app = create_app()
     client = app.test_client()
     resp = client.post(
         "/api/tasks",
         data=json.dumps({"agent_id": "agent_02", "input": {"foo": "bar"}}),
         content_type="application/json",
+        headers={"X-Dev-Actor": "emp-1", "X-Dev-Roles": "employee", "X-Dev-Employee": "emp-1"},
     )
     assert resp.status_code == 202
     data = resp.get_json()
     assert data["success"] is True
     assert data["task_id"] is not None
     assert data["agent_id"] == "agent_02"
-    assert data["status"] == "pending_configuration"
-    assert data["output"]["result"] == "pending_configuration"
-    assert data["output"]["implemented"] is False
+    assert data["status"] == "completed"
+    assert data["output"]["result"] == "needs_information"
+    assert data["output"]["implemented"] is True
 
 
 def test_submit_task_unknown_agent():

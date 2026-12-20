@@ -1,0 +1,86 @@
+/* Agent 02 — Leave Management page styles (scoped; no framework). */
+.leave-card {
+  margin-bottom: 1rem;
+}
+
+.leave-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.leave-tab {
+  background: transparent;
+  border: 1px solid var(--border, #334155);
+  color: inherit;
+  border-radius: 6px;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+}
+
+.leave-tab.active {
+  border-color: var(--accent, #38bdf8);
+  color: var(--accent, #38bdf8);
+}
+
+.leave-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.leave-grid label,
+.leave-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.leave-grid input,
+.leave-grid select,
+.leave-card input,
+.leave-card textarea,
+.leave-card select {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border, #334155);
+  border-radius: 4px;
+  color: inherit;
+  padding: 0.4rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.leave-feedback {
+  margin-top: 0.5rem;
+  min-height: 1rem;
+  font-size: 0.85rem;
+}
+
+.leave-feedback[data-kind="error"] {
+  color: #f87171;
+}
+
+.leave-feedback[data-kind="success"] {
+  color: #4ade80;
+}
+
+.leave-request-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border, #334155);
+  color: inherit;
+  padding: 0.4rem 0;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .leave-tabs {
+    flex-direction: column;
+  }
+}
