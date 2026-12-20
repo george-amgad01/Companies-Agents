@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from flask import Flask, jsonify
 
 from app.config.settings import get_settings
@@ -22,6 +24,14 @@ def create_app() -> Flask:
     settings = get_settings()
     configure_logging()
 
+    # Protected Agent 02 endpoints must never run unauthenticated in
+    # production. Fail closed when verification is not configured.
+    if settings.auth.mode.strip().lower() == "production":
+        if not (settings.auth.jwks_url or settings.auth.jwt_secret):
+            raise RuntimeError(
+                "Production authentication requires AUTH_JWKS_URL or AUTH_JWT_SECRET"
+            )
+
     app = Flask(__name__)
     # Refuse to start with the development fallback key in production.
     app.config["SECRET_KEY"] = require_secret_key()
@@ -35,12 +45,14 @@ def create_app() -> Flask:
     from app.api.routes import tasks as tasks_routes
     from app.api.routes import orchestrator as orchestrator_routes
     from app.api.routes import email_agent as email_agent_routes
+    from app.api.routes import leave_agent as leave_agent_routes
 
     app.register_blueprint(health_routes.health_bp)
     app.register_blueprint(agents_routes.agents_bp)
     app.register_blueprint(tasks_routes.tasks_bp)
     app.register_blueprint(orchestrator_routes.orchestrator_bp)
     app.register_blueprint(email_agent_routes.email_agent_bp)
+    app.register_blueprint(leave_agent_routes.leave_agent_bp)
 
     # Initialize the central orchestrator and agent registry once at startup.
     with app.app_context():
@@ -69,6 +81,29 @@ def create_app() -> Flask:
             get_meeting_repository().init_schema()
         except Exception as exc:
             logger.warning("Meeting Agent schema bootstrap skipped: %s", exc)
+
+        # Create the Leave Agent's tables when they are missing. As above, a
+        # database outage must not stop the platform from starting.
+        try:
+            from app.repositories.leave_repository import get_leave_repository
+
+            get_leave_repository().init_schema()
+        except Exception as exc:
+            logger.warning("Leave Agent schema bootstrap skipped: %s", exc)
+
+        # Optional development-only in-memory demo data (Agent 03's store lives
+        # in-process). Opt-in via DEMO_SEED_ON_START=1; never in production.
+        if (
+            settings.auth.mode.strip().lower() == "development"
+            and os.getenv("DEMO_SEED_ON_START", "0") == "1"
+        ):
+            try:
+                from app.demo.seed import seed_in_memory_demo_data
+
+                seeded = seed_in_memory_demo_data()
+                logger.info("In-memory demo data seeded: %s", seeded)
+            except Exception as exc:
+                logger.warning("In-memory demo seeding skipped: %s", exc)
 
         logger.info("Flask application created; orchestrator and registry initialized")
 

@@ -38,3 +38,68 @@ def health():
             500,
         )
     return jsonify(health), 200
+
+
+@health_bp.get("/health/live")
+def live():
+    """Liveness: process is up. No external dependency is consulted."""
+    return jsonify({"status": "alive", "success": True}), 200
+
+
+@health_bp.get("/health/ready")
+def ready():
+    """Readiness: dependencies required for Agent 02 are available.
+
+    Only booleans/aggregates are returned; no credentials, DSNs or employee
+    data are exposed.
+    """
+    checks: dict[str, bool] = {}
+    details: dict[str, object] = {}
+    try:
+        from app.repositories.leave_repository import get_leave_repository
+
+        repo = get_leave_repository()
+        db = repo.status()
+        checks["database"] = bool(db.get("reachable"))
+        checks["migrations"] = repo.migrations_applied()
+        outbox = repo.outbox_stats()
+        details["outbox_pending"] = outbox["pending"]
+        details["worker"] = repo.worker_heartbeat()
+    except Exception as exc:  # never expose internal error detail
+        logger.warning("Readiness database check failed: %s", exc.__class__.__name__)
+        checks["database"] = False
+        checks["migrations"] = False
+    try:
+        from app.agents.agent_02.config import get_leave_config
+
+        config = get_leave_config()
+        checks["gateway_or_simulation"] = bool(
+            config["kilo_configured"] or config["autonomy_mode"] in {"simulation", "shadow"}
+        )
+    except Exception:
+        checks["gateway_or_simulation"] = False
+    checks["auth_configured"] = bool(
+        get_orchestrator() and _auth_ready()
+    )
+    ready_ok = all(checks.values())
+    return (
+        jsonify(
+            {
+                "success": True,
+                "ready": ready_ok,
+                "status": "ready" if ready_ok else "not_ready",
+                "checks": checks,
+                "details": details,
+            }
+        ),
+        200 if ready_ok else 503,
+    )
+
+
+def _auth_ready() -> bool:
+    from app.config.settings import get_settings
+
+    settings = get_settings()
+    if settings.auth.mode == "development":
+        return True
+    return bool(settings.auth.jwks_url or settings.auth.jwt_secret)

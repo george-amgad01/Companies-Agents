@@ -25,12 +25,18 @@ from app.orchestration import orchestrator as orchestrator_module
 from app.orchestration.agent_registry import get_agent_registry
 from app.orchestration.orchestrator import CentralOrchestrator
 
-IMPLEMENTED = ("agent_01", "agent_03", "agent_04", "agent_06")
-PLACEHOLDERS = ("agent_02", "agent_05")
+IMPLEMENTED = ("agent_01", "agent_02", "agent_03", "agent_04", "agent_06")
+PLACEHOLDERS = ("agent_05",)
 
 VALID_INPUTS = {
     "agent_01": {"action": "status"},
-    "agent_02": {},
+    "agent_02": {
+        "action": "request",
+        "leave_type": "annual",
+        "start_date": "2030-01-07",
+        "end_date": "2030-01-08",
+        "conversation_id": "conv-integration",
+    },
     "agent_03": {
         "action": "submit",
         "message": "My invoice is incorrect and I need a refund urgently.",
@@ -51,6 +57,19 @@ VALID_INPUTS = {
     "agent_05": {},
     "agent_06": {"transcript": "Ahmed will prepare the report by Friday."},
 }
+
+
+def _context_for(agent_id):
+    """Agent 02 requires a verified platform principal; others need none."""
+    if agent_id != "agent_02":
+        return None
+    return {
+        "actor_id": "emp-1",
+        "actor": "emp-1",
+        "roles": ["employee"],
+        "employee_id": "emp-1",
+        "principal_source": "test_dev_context",
+    }
 
 
 @pytest.fixture
@@ -108,7 +127,7 @@ def test_implemented_agents_are_ready_and_placeholders_are_not():
 @pytest.mark.parametrize("agent_id", IMPLEMENTED)
 def test_implemented_agent_through_orchestrator(clean_orchestrator, agent_id):
     result = clean_orchestrator.submit_task(
-        agent_id=agent_id, input=VALID_INPUTS[agent_id]
+        agent_id=agent_id, input=VALID_INPUTS[agent_id], context=_context_for(agent_id)
     )
     assert result["task_id"].startswith("task_")
     assert result["agent_id"] == agent_id
@@ -140,12 +159,14 @@ def test_placeholder_agents_report_truthfully(clean_orchestrator, agent_id):
 @pytest.mark.parametrize("agent_id", IMPLEMENTED)
 def test_bad_input_does_not_corrupt_next_task(clean_orchestrator, agent_id):
     bad = clean_orchestrator.submit_task(
-        agent_id=agent_id, input={"action": "definitely_not_supported"}
+        agent_id=agent_id,
+        input={"action": "definitely_not_supported"},
+        context=_context_for(agent_id),
     )
     assert bad["status"] == "failed"
 
     good = clean_orchestrator.submit_task(
-        agent_id=agent_id, input=VALID_INPUTS[agent_id]
+        agent_id=agent_id, input=VALID_INPUTS[agent_id], context=_context_for(agent_id)
     )
     expected = "pending_configuration" if agent_id == "agent_06" else "completed"
     assert good["status"] == expected
@@ -157,7 +178,7 @@ def test_sequential_tasks_have_isolated_state(clean_orchestrator):
     ids = []
     for agent_id in IMPLEMENTED:
         result = clean_orchestrator.submit_task(
-            agent_id=agent_id, input=VALID_INPUTS[agent_id]
+            agent_id=agent_id, input=VALID_INPUTS[agent_id], context=_context_for(agent_id)
         )
         ids.append(result["task_id"])
     assert len(ids) == len(set(ids))
@@ -276,10 +297,16 @@ def test_api_lists_and_resolves_every_agent(client):
 def test_api_submits_and_retrieves_tasks_for_all_agents(client):
     created = []
     for agent_id, payload in VALID_INPUTS.items():
+        headers = (
+            {"X-Dev-Actor": "emp-1", "X-Dev-Roles": "employee", "X-Dev-Employee": "emp-1"}
+            if agent_id == "agent_02"
+            else {}
+        )
         resp = client.post(
             "/api/tasks",
             data=json.dumps({"agent_id": agent_id, "input": payload}),
             content_type="application/json",
+            headers=headers,
         )
         assert resp.status_code == 202
         body = resp.get_json()

@@ -32,12 +32,23 @@ def submit_task():
             400,
         )
 
+    # Protected agents require a verified platform principal. Agent 02 must
+    # never receive actor identity from the request body. Other agents keep
+    # their existing open behaviour for backwards compatibility.
+    execution_context = None
+    if request_schema.agent_id == "agent_02":
+        from app.core.auth import get_principal
+
+        principal = get_principal(request.headers, required=True)
+        execution_context = principal.to_context()
+
     try:
         orchestrator = get_orchestrator()
         result = orchestrator.submit_task(
             agent_id=request_schema.agent_id,
             input=request_schema.input,
             metadata=request_schema.metadata,
+            context=execution_context,
         )
         return (
             jsonify(

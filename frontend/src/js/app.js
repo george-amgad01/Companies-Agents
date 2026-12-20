@@ -12,11 +12,13 @@ import { renderAgentPage } from "./views/agent-page.js";
 import { renderCustomerComplaintsPage } from "../agents/customer_complaints/page.js";
 import { renderOrchestrator } from "./views/orchestrator.js";
 import { renderCvRolePage } from "../agents/cv_role/cv-role-page.js";
+import { renderLeavePage } from "../agents/vacation_requests/leave-page.js";
 import { renderEmployeeTask } from "./views/employee-task.js";
 
-// Dedicated agent pages keyed by directory (other agents, e.g. cv_role, add entries here).
+// Dedicated agent pages keyed by directory (other agents add entries here).
 const AGENT_PAGES = {
   customer_complaints: renderCustomerComplaintsPage,
+  vacation_requests: renderLeavePage,
 };
 
 let catalog = [];

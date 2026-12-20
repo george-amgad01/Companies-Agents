@@ -20,8 +20,8 @@ export async function renderAgentPage(outlet, catalog, directory) {
   }
 
   const profile = getProfile(directory);
-  // The Email Agent has a real workspace; the other five slots are still
-  // waiting for their owner specification.
+  // Some agents (Email, CV & Role, Complaints, Leave Management) have dedicated
+  // pages or workspaces; the rest fall back to the generic JSON task workspace.
   const isEmailAgent = agent.agent_id === "agent_01";
   const docs = `agents/${escapeHtml(directory)}/README.md` +
     ` · agents/${escapeHtml(directory)}/AGENT_INFORMATION_AND_RESTRICTIONS.md`;

@@ -71,11 +71,11 @@ Internal IDs are stable; directory names are organizational; display names are u
 | Internal ID | Directory | Display Name | Frontend Route | Type | Status |
 |---|---|---|---|---|---|
 | `agent_01` | `email` | Email | `/agents/email` | TBD | ready (implemented, tested) |
-| `agent_02` | `vacation_requests` | Vacation Requests | `/agents/vacation_requests` | TBD | pending_configuration |
-| `agent_03` | `customer_complaints` | Customer Complaints | `/agents/customer_complaints` | TBD | pending_configuration |
-| `agent_04` | `cv_role` | CV & Role | `/agents/cv_role` | TBD | pending_configuration |
+| `agent_02` | `vacation_requests` | Leave Management | `/agents/vacation_requests` | TBD | implemented; not production-ready (see `docs/AGENT_02_IMPLEMENTATION_STATUS.md`) |
+| `agent_03` | `customer_complaints` | Customer Complaints | `/agents/customer_complaints` | TBD | implemented (deterministic) |
+| `agent_04` | `cv_role` | CV & Role | `/agents/cv_role` | TBD | implemented (deterministic) |
 | `agent_05` | `new_employee` | New Employee | `/agents/new_employee` | TBD | pending_configuration |
-| `agent_06` | `meeting` | Meeting | `/agents/meeting` | TBD | pending_configuration |
+| `agent_06` | `meeting` | Meeting | `/agents/meeting` | TBD | implemented (requires Kilo Gateway credentials) |
 
 Per-agent docs: `agents/<directory>/README.md` and `agents/<directory>/AGENT_INFORMATION_AND_RESTRICTIONS.md`.
 
@@ -244,7 +244,7 @@ See `docs/TEAM_DEVELOPMENT_GUIDE.md` for ownership boundaries, Git workflow, sha
 ## 31. Testing Commands
 ```powershell
 cd D:\Agent\backend
-.\.venv\Scripts\python.exe -m pytest -q      # 76 passed (verified)
+.\.venv\Scripts\python.exe -m pytest -q      # 304 passed, 1 skipped (verified 2026-12-19)
 cd D:\Agent\frontend
 npm run build                                 # succeeds (verified)
 ```
@@ -271,6 +271,7 @@ Receive specs → harden foundation (repository, permissions, consistency, agent
 - `docs/PROJECT_REVIEW_AND_GAP_ANALYSIS.md`, `docs/PROJECT_CONCEPT.md`, `docs/PROJECT_IMPLEMENTATION_PLAN.md`
 - `docs/ARCHITECTURE.md`, `docs/ORCHESTRATOR_GUIDE.md`, `docs/AGENT_REGISTRY.md`, `docs/API_CONTRACTS.md`
 - `docs/ENVIRONMENT_GUIDE.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/TEAM_DEVELOPMENT_GUIDE.md`
+- Agent 02 deep-dives: `docs/AGENT_02_ARCHITECTURE_AND_IMPLEMENTATION_PLAN.md`, `docs/AGENT_02_IMPLEMENTATION_STATUS.md`, `docs/RUNBOOK_LEAVE_AGENT.md`, `docs/LEAVE_POLICY_CONFIG.md`
 - `RUN_AND_ENV.md` (root), `RUN_AND_ENV.txt` (root)
 - Per-agent: `agents/<directory>/README.md`, `agents/<directory>/AGENT_INFORMATION_AND_RESTRICTIONS.md`
 

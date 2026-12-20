@@ -30,10 +30,10 @@ def test_all_agents_are_registered():
         assert registry.is_registered(f"agent_{i:02d}") is True
 
 
-def test_graph_routes_unimplemented_agents_to_the_placeholder():
+def test_graph_routes_placeholder_and_protected_agent():
     graph = build_graph()
-    # agent_01 (Email), agent_03, agent_04 and agent_06 (Meeting) now have
-    # implementations. Only agent_02 and agent_05 remain unimplemented.
+    # agent_02 is now implemented and protected: without an authenticated
+    # context it must fail closed. Only agent_05 remains a placeholder.
     for i in (2, 5):
         agent_id = f"agent_{i:02d}"
         result = graph.invoke(
@@ -49,12 +49,9 @@ def test_graph_routes_unimplemented_agents_to_the_placeholder():
                 "registration_checked": False,
             }
         )
-        if agent_id == "agent_04":
-            assert result["status"] != "pending_configuration"
-            assert result["output"]["result"] != "pending_configuration"
-        elif agent_id == "agent_03":
-            assert result["status"] != "pending_configuration"
-            assert result["output"]["result"] != "pending_configuration"
+        if agent_id == "agent_02":
+            assert result["status"] == "failed"
+            assert result["output"]["error"] is True
         else:
             assert result["status"] == "pending_configuration"
             assert result["output"]["result"] == "pending_configuration"

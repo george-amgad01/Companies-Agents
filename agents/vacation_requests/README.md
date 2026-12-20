@@ -1,85 +1,50 @@
-# Vacation Requests — Agent README
+# Vacation Requests (Agent 02) — Agent README
 
-> **Status:** `pending_configuration`. Business responsibilities are **TBD — Project Owner Input Required** (master prompt §13). Functional source of truth for the assigned developer. No business logic invented.
+> **Status:** Implemented & tested, **not production-ready** (see `docs/AGENT_02_IMPLEMENTATION_STATUS.md`).
+> Autonomous writes are disabled by default; HR must approve policy rows and the autonomy mode before any approval executes.
 
-## 1. Agent Name and Overview
-- **Business name:** Vacation Requests
-- **Internal ID:** `agent_02`
-- **Directory:** `agents/vacation_requests`
-- **Frontend route:** `/agents/vacation_requests`
-- **Display name:** Vacation Requests
-- **Agent type:** TBD — pending owner framework
+## Identity
 
-One of six specialists behind the single central orchestrator; registered slot returning `pending_configuration`.
+- **Internal ID:** `agent_02` · **Directory:** `agents/vacation_requests` · **Route:** `/agents/vacation_requests` · **Display:** Leave Management (UI label)
 
-## 2. Main Purpose
-TBD. (Candidate family: leave / absence management — **not confirmed**.)
+## What it does
 
-## 3. Business Problem It Solves
-TBD.
+Autonomous, policy-bounded leave management:
 
-## 4. Target Users / Departments
-TBD (candidates: employees, managers, HR).
+1. Understands a natural-language leave request (via bounded LLM extraction; never trusts model facts).
+2. Validates against effective, **HR-approved** company policy (fail-closed if none).
+3. Checks team coverage, detects conflicting requests, and picks a feasible allocation using bounded LLM selection validated by a deterministic engine.
+4. Executes only within autonomy mode (`simulation` default; `shadow`/`limited`/`controlled` after HR sign-off).
+5. Posts to an append-only ledger; notifies via a durable outbox; records an immutable audit trail.
 
-## 5. Main Responsibilities
-TBD.
+## What it is NOT
 
-## 6. Responsibilities Outside Scope
-Inventing leave entitlements or labor-law rules; direct provider calls; bypassing orchestrator; fabricating approvals.
+- Not a payroll, attendance, or HRIS system.
+- Cannot invent company entitlement numbers. No policy ⇒ no approval (by design).
+- Not a replacement for HR judgement on exceptions, appeals, or legal requirements.
 
-## 7. Detailed Use Cases
-TBD.
+## Key artifacts
 
-## 8. Expected Input
-TBD (currently generic JSON).
+| Concern | Location |
+|---|---|
+| Implementation plan | `docs/AGENT_02_ARCHITECTURE_AND_IMPLEMENTATION_PLAN.md` |
+| Status / blockers | `docs/AGENT_02_IMPLEMENTATION_STATUS.md` |
+| Policy configuration | `docs/LEAVE_POLICY_CONFIG.md` |
+| Operations runbook | `docs/RUNBOOK_LEAVE_AGENT.md` |
+| Backend code | `backend/app/agents/agent_02/` |
+| Frontend page | `frontend/src/agents/vacation_requests/` |
 
-## 9. Expected Output
-Structured dict; currently `pending_configuration`, `implemented:false`.
+## Frontend
 
-## 10. Main Workflow
-1. `POST /api/tasks` with `agent_id=agent_02`. 2. Orchestrator validates/routes to `agent_agent_02`. 3. `Agent02.execute` (placeholder). 4. Result visible at `/agents/vacation_requests`.
+The dedicated workspace lives in `frontend/src/agents/vacation_requests/` and is
+routed from `frontend/src/js/app.js`. It includes a conversational assistant,
+balance and history, team availability, HR review, appeals, and policy/autonomy
+screens. All controls call the real API; authorization is enforced server-side.
 
-## 11. Agent Architecture
-`BaseAgent` subclass in `backend/app/agents/agent_02/`; schemas/tools alongside. Hybrid expected pending spec.
+## Testing
 
-## 12. Required Tools and Integrations
-TBD. LLM via `KiloGatewayClient`.
-
-## 13. Data Requirements
-TBD.
-
-## 14. Interaction With Other Agents
-None assigned.
-
-## 15. Integration With the Central Orchestrator
-Auto-registered; slot `agent_02`; keep synced (see rulebook §C).
-
-## 16. Implementation Phases
-Spec → schemas → tools/permissions → execute → ready → tests.
-
-## 17. Detailed Development Plan
-Obtain spec; define Pydantic I/O; complete modules; read `state["input"]`; deterministic checks + bounded AI; return structured dict; unit/contract/orchestration tests; set `ready` in class + catalog; verify `/api/tasks`.
-
-## 18. Required Backend Modules
-`backend/app/agents/agent_02/*`; shared orchestration + Kilo client.
-
-## 19. Required Frontend Functionality
-Page `/agents/vacation_requests` (built): overview, workspace, execution info, workflow, docs. Add business fields once specified.
-
-## 20. Testing Strategy
-Unit/contract/orchestration/acceptance.
-
-## 21. Acceptance Criteria
-Defined with spec; until then truthful `pending_configuration`.
-
-## 22. Current Implementation Status
-Placeholder — **implemented and tested** (returns pending).
-
-## 23. Known Limitations
-No business logic; no tools; in-memory store.
-
-## 24. Pending Dependencies and Decisions
-Owner spec; agent-type framework; Kilo credentials; data access.
-
-## Candidate Context (illustrative only — NOT an assignment)
-Brief "leave / absence management" family referenced only to aid owner mapping.
+```bash
+cd backend && python -m pytest -q -k leave
+# opt-in live gateway smoke test:
+RUN_KILO_LIVE_TESTS=1 python -m pytest tests/live -q
+```

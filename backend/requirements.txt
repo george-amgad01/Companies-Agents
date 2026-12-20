@@ -21,6 +21,12 @@ redis==5.0.1
 # Meeting Agent (agent_06) reminder scheduler
 APScheduler>=3.10,<4
 
+# Database migrations (Agent 02 domain schema; planned in the architecture document)
+alembic==1.14.1
+
+# Production token verification (Authorization: production mode, JWKS/RS256 support)
+PyJWT[crypto]==2.10.1
+
 # Testing
 pytest==8.2.2
 pytest-flask==1.3.0

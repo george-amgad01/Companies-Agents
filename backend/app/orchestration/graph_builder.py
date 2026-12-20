@@ -228,7 +228,9 @@ def _make_agent_node(agent_id: str):
             agent_cls = BaseAgent.get_registered(agent_id)
             if agent_cls is not None:
                 agent = agent_cls()
-                result = agent.execute(state.get("input", {}))
+                result = agent.execute_with_context(
+                    state.get("input", {}), state.get("context")
+                )
                 state["output"] = result
                 reported_error = isinstance(result, dict) and (
                     result.get("error") is True or result.get("result") == "error"

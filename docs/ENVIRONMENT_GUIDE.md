@@ -31,6 +31,21 @@ Vite proxies `/api → http://localhost:5000` (`vite.config.js`). Optional `<htm
 2. `py scripts\setup.py` — create `.venv`, install backend + frontend deps, copy `.env.example → .env`.
 3. Fill `KILO_GATEWAY_*` when available (optional).
 
+## 3b. Agent 02 additions (2026-12-20)
+
+| Variable | Purpose | Required in production |
+|---|---|---|
+| `AUTH_MODE` | `development` (X-Dev-* headers) or `production` | Yes — must be `production` |
+| `AUTH_JWKS_URL` / `AUTH_JWT_SECRET` | Production bearer verification; startup fails closed without one | Yes (one of them) |
+| `AUTH_ISSUER`, `AUTH_AUDIENCE`, `AUTH_ALGORITHMS` | Claim validation for JWKS deployments | As provided by IdP |
+| `AUTH_CLOCK_SKEW_SECONDS` | exp/nbf tolerance (default 30) | No |
+| `APP_ENV_FILE` | Optional explicit local env file path (no absolute path in tracked source; process env wins) | No |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_PASSWORD` | Leave/outbox notifications | Yes, for delivery |
+| `LEAVE_AGENT_DATABASE_URL`, `LEAVE_OUTBOX_INTERVAL_SECONDS` | Leave DB override / worker cadence | No |
+
+Live Kilo smoke tests are opt-in: `RUN_KILO_LIVE_TESTS=1 python -m pytest tests/live -q`.
+The key is read from a gitignored local env file; it is never printed or committed.
+
 ## 4. Required infrastructure
 - **PostgreSQL + pgvector** (default `localhost:5432`) — app starts without it, reports `database: not_configured`.
 - **Redis** (default `localhost:6379`) — optional; reports `redis: not_configured`.
